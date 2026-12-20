@@ -48,3 +48,4 @@ Mirko is a gamified personal growth and life-tracking journal for university stu
 - Do not change anything that was not explicitly asked for.
 - Make sure every page, card, chart, and interactive control looks right and works cleanly on a phone screen as well as desktop.
 - Respect `prefers-reduced-motion: reduce` by disabling animations, transitions, and confetti for people who choose reduced motion.
+- All user-facing UI labels, copy, badges, and demo data must be in natural Turkish; keep code identifiers and localStorage keys in English.
