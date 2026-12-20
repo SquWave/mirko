@@ -21,6 +21,7 @@ import { DEFAULT_INCOME_CATEGORIES, DEFAULT_EXPENSE_CATEGORIES } from './data/de
 import { createMockData, DEFAULT_DEMO_WIDGETS } from './data/mockData';
 import { RpgProvider, useRpg } from './rpg/RpgContext';
 import { hasSeededRpgStore } from './rpg/rpgStorage';
+import { MEDIA } from './data/media';
 
 const NAV_ITEMS = [
   { id: 'hub', label: 'Bugün', icon: Home },
@@ -171,11 +172,12 @@ const AppShell = ({ initialCategories }) => {
               onClick={() => handleNavigate('hub')}
               className="flex items-center gap-2 shrink-0 focus:outline-none"
             >
-              <span
-                aria-hidden="true"
-                className="w-10 h-10 rounded-xl bg-sun border-2 border-ink shadow-brutal-sm flex items-center justify-center font-display font-bold text-xl leading-none text-ink shrink-0"
-              >
-                M
+              <span className="w-10 h-10 rounded-xl bg-card border-2 border-ink shadow-brutal-sm flex items-center justify-center p-0.5 overflow-hidden shrink-0">
+                <img
+                  src={MEDIA.logo}
+                  alt="Mirko logosu"
+                  className="w-full h-full object-contain"
+                />
               </span>
               <span className="font-display text-xl font-bold tracking-tight text-ink">
                 Mirko

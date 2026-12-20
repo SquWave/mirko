@@ -155,7 +155,7 @@ export const buildBadgeEvaluationContext = ({ stats, streak, activities }) => {
 
       const hour = date.getHours();
       if (hour < 9) hasEarlyAction = true;
-      if (hour >= 22) hasLateAction = true;
+      if (activity.category === 'knowledge' && hour >= 22) hasLateAction = true;
     }
   }
 

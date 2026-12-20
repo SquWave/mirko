@@ -137,6 +137,54 @@ export const BADGE_CATEGORIES = [
 ];
 
 /**
+ * Format a level number with its proper Turkish dative suffix (e.g., 2’ye, 5’e, 6’ya, 9’a, 10’a).
+ * Follows standard Turkish vowel harmony and buffer consonant rules based on pronunciation.
+ * @param {number} level
+ * @returns {string}
+ */
+export const formatLevelDative = (level) => {
+  const n = Math.max(0, Math.floor(Number(level) || 0));
+  const onesSuffix = {
+    0: 'a',
+    1: 'e',
+    2: 'ye',
+    3: 'e',
+    4: 'e',
+    5: 'e',
+    6: 'ya',
+    7: 'ye',
+    8: 'e',
+    9: 'a',
+  };
+  const tensSuffix = {
+    1: 'a', // on
+    2: 'ye', // yirmi
+    3: 'a', // otuz
+    4: 'a', // kırk
+    5: 'ye', // elli
+    6: 'a', // altmış
+    7: 'e', // yetmiş
+    8: 'e', // seksen
+    9: 'a', // doksan
+  };
+
+  let suffix = 'e';
+  if (n === 0) {
+    suffix = 'a';
+  } else if (n % 10 !== 0) {
+    suffix = onesSuffix[n % 10];
+  } else if (n % 100 !== 0) {
+    suffix = tensSuffix[Math.floor((n % 100) / 10)];
+  } else if (n % 1000 !== 0) {
+    suffix = 'e'; // yüz
+  } else {
+    suffix = 'e'; // bin
+  }
+
+  return `${n.toLocaleString('tr-TR')}’${suffix}`;
+};
+
+/**
  * XP required to advance from the given level to level + 1.
  * Lv 1->2: 150, Lv 2->3: 200, Lv 3->4: 250, Lv 4->5: 300 (cumulative: 900)
  * @param {number} level
@@ -354,9 +402,9 @@ export const BADGE_DEFINITIONS = [
     id: 'night_owl',
     category: 'special',
     title: 'Gece Çalışkanı',
-    description: "Saat 22:00'den sonra bir öğrenme veya planlama aksiyonu ekle.",
+    description: "Saat 22:00'den sonra bir Bilgi aktivitesi kaydederek gece temposunu yakala.",
     icon: 'MoonStar',
-    criteriaLabel: '22:00 sonrası kayıt',
+    criteriaLabel: '22:00 sonrası Bilgi kaydı',
     check: (ctx) => ctx.hasLateAction,
     progress: (ctx) => ({ current: ctx.hasLateAction ? 1 : 0, target: 1, unit: 'kayıt' }),
   },

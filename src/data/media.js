@@ -1,21 +1,13 @@
-// Local image/video assets will be added here when Mirko meerkat media is ready.
+const ASSET_BASE = `${import.meta.env.BASE_URL}assets/`;
+
 export const MEDIA = {
-  logo: null,
+  logo: `${ASSET_BASE}logo.webp`,
   mascot: {
-    main: null,
-    happy: null,
-    neutral: null,
-    sad: null,
-  },
-  banknote: {
-    income: null,
-    expense: null,
-    folded: null,
-  },
-  empty: {
-    accounts: null,
-    analytics: null,
-    statements: null,
-    transactions: null,
+    idle: `${ASSET_BASE}mirko-idle.webp`,
+    wealth: `${ASSET_BASE}mirko-wealth.webp`,
+    health: `${ASSET_BASE}mirko-health.webp`,
+    knowledge: `${ASSET_BASE}mirko-knowledge.webp`,
+    levelup: `${ASSET_BASE}mirko-levelup.webp`,
+    tired: `${ASSET_BASE}mirko-tired.webp`,
   },
 };

@@ -202,10 +202,21 @@ export const RpgProvider = ({ children }) => {
     });
 
     const unlockedCount = badgeStatuses.filter((b) => b.unlocked).length;
+    const lockedBadges = badgeStatuses.filter((b) => !b.unlocked);
+
+    // Rank locked badges accurately: starting at Level 1 should not let level_10 outrank starter badges like "İlk Adım".
+    const getSortScore = (badge) => {
+      if (badge.id === 'first_step') {
+        return evaluationContext.counts.total === 0 ? 1000 : badge.progressPercent;
+      }
+      if (badge.id === 'level_10') {
+        return Math.max(0, Math.round(((evaluationContext.overallLevel - 1) / 9) * 100));
+      }
+      return badge.progressPercent;
+    };
+
     const nextBadge =
-      badgeStatuses
-        .filter((b) => !b.unlocked)
-        .sort((a, b) => b.progressPercent - a.progressPercent)[0] || null;
+      lockedBadges.sort((a, b) => getSortScore(b) - getSortScore(a))[0] || null;
 
     return {
       totalXp,
