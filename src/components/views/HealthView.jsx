@@ -199,7 +199,7 @@ const HealthView = ({
       {/* Top Row: Water Tracker + Sleep Logger */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
         {/* Water Tracker */}
-        <section className="nb-card p-4 sm:p-5 bg-card flex flex-col justify-between gap-4">
+        <section className="nb-card p-4 sm:p-5 bg-card flex flex-col gap-4">
           <div className="space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5">
@@ -307,7 +307,7 @@ const HealthView = ({
               </p>
             </div>
 
-            {todayWaterLogs.length > 0 && (
+            {todayWaterLogs.length > 0 ? (
               <div className="pt-2 border-t-2 border-ink/10 space-y-1.5">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-ink/60">
                   Bugünkü Su Kayıtları
@@ -339,6 +339,10 @@ const HealthView = ({
                     </li>
                   ))}
                 </ul>
+              </div>
+            ) : (
+              <div className="px-3 py-2.5 rounded-xl bg-cream border-2 border-dashed border-ink/25 text-center text-xs font-medium text-ink/65">
+                Bugün henüz su kaydı yok.
               </div>
             )}
           </div>

@@ -298,7 +298,7 @@ const ProfileView = ({ onLoadDemoData, onResetAllData }) => {
 
           <div className="h-64 w-full min-w-0">
             <ResponsiveContainer width="100%" height="100%">
-              <RadarChart cx="50%" cy="52%" outerRadius="72%" data={radarData}>
+              <RadarChart cx="50%" cy="54%" outerRadius="68%" data={radarData}>
                 <PolarGrid stroke="#202020" strokeOpacity={0.25} />
                 <PolarAngleAxis
                   dataKey="label"
@@ -307,7 +307,7 @@ const ProfileView = ({ onLoadDemoData, onResetAllData }) => {
                 <PolarRadiusAxis
                   angle={90}
                   domain={[0, radarMax]}
-                  tick={{ fill: '#202020', fontSize: 10, fontWeight: 600 }}
+                  tick={false}
                   axisLine={false}
                 />
                 <Radar
