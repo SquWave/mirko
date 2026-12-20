@@ -71,7 +71,7 @@ const POSE_MESSAGES = {
 
 const DEFAULT_ACTIVITY_LIMIT = 8;
 
-const HubView = ({ onNavigate, onActionFeedback }) => {
+const HubView = ({ onNavigate, onActionFeedback, onQuickWater }) => {
   const {
     totalXp,
     levelProgress,
@@ -155,6 +155,10 @@ const HubView = ({ onNavigate, onActionFeedback }) => {
 
   const handleQuickAction = useCallback(
     (action) => {
+      if (action.id === 'quick_water' && onQuickWater) {
+        onQuickWater(250);
+      }
+
       const result = logAction({
         category: action.category,
         title: action.title,
@@ -202,7 +206,7 @@ const HubView = ({ onNavigate, onActionFeedback }) => {
         onActionFeedback(result, { showXpToast: false });
       }
     },
-    [logAction, onActionFeedback]
+    [logAction, onActionFeedback, onQuickWater]
   );
 
   const getMascotMessage = () => {

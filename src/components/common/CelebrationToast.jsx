@@ -1,7 +1,13 @@
 import React, { useEffect, useRef } from 'react';
 import gsap from 'gsap';
-import { Trophy, Sparkles, Wallet, X } from 'lucide-react';
+import { Trophy, Sparkles, Wallet, HeartPulse, BookOpen, X } from 'lucide-react';
 import { prefersReducedMotion } from '../../utils/motion';
+
+const CATEGORY_ICON_MAP = {
+  wealth: Wallet,
+  health: HeartPulse,
+  knowledge: BookOpen,
+};
 
 const CelebrationToast = ({ toast, onClose }) => {
   const toastRef = useRef(null);
@@ -27,7 +33,8 @@ const CelebrationToast = ({ toast, onClose }) => {
 
   const isLevelUp = Boolean(toast.leveledUp);
   const hasBadges = Array.isArray(toast.badges) && toast.badges.length > 0;
-  const Icon = isLevelUp ? Sparkles : hasBadges ? Trophy : Wallet;
+  const CategoryIcon = CATEGORY_ICON_MAP[toast.category] || Wallet;
+  const Icon = isLevelUp ? Sparkles : hasBadges ? Trophy : CategoryIcon;
 
   return (
     <div

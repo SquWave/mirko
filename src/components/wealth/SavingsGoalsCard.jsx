@@ -61,7 +61,9 @@ const SavingsGoalsCard = ({
     e.preventDefault();
     const trimmedName = name.trim();
     const parsedTarget = Number(targetAmount);
-    const parsedInitial = initialAmount ? Math.max(0, Number(initialAmount) || 0) : 0;
+    const parsedInitial = initialAmount
+      ? Math.max(0, Number(initialAmount) || 0)
+      : 0;
 
     if (!trimmedName) {
       setFormError('Lütfen bir hedef adı gir.');
@@ -72,10 +74,13 @@ const SavingsGoalsCard = ({
       return;
     }
 
+    const safeTarget = Math.round(parsedTarget);
+    const safeInitial = Math.min(safeTarget, Math.round(parsedInitial));
+
     onAddGoal({
       name: trimmedName,
-      targetAmount: Math.round(parsedTarget),
-      currentAmount: Math.round(parsedInitial),
+      targetAmount: safeTarget,
+      currentAmount: safeInitial,
       accent,
       icon: 'Target',
       createdAt: new Date().toISOString(),
@@ -91,6 +96,10 @@ const SavingsGoalsCard = ({
 
   const handleCustomSubmit = (e, goal) => {
     e.preventDefault();
+    const current = Math.max(0, Number(goal.currentAmount) || 0);
+    const target = Math.max(1, Number(goal.targetAmount) || 1);
+    if (current >= target) return;
+
     const raw = customAmounts[goal.id];
     const parsed = Number(raw);
     if (!Number.isFinite(parsed) || parsed <= 0) return;
@@ -329,43 +338,55 @@ const SavingsGoalsCard = ({
                   </div>
                 </div>
 
-                {/* Quick Contributions + Custom Input */}
+                {/* Quick Contributions + Custom Input (hidden once goal reaches 100%) */}
                 <div className="space-y-2 pt-2 border-t-2 border-ink/10">
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {QUICK_CONTRIBUTION_AMOUNTS.map((amount) => (
-                      <button
-                        key={amount}
-                        type="button"
-                        onClick={() => onContributeGoal(goal, amount)}
-                        className="nb-btn py-1.5 px-1 text-[11px] bg-card hover:bg-lime text-ink whitespace-nowrap"
-                      >
-                        +{amount} ₺
-                      </button>
-                    ))}
-                  </div>
+                  {isCompleted ? (
+                    <div className="nb-card-sm bg-lime/60 px-3 py-2 flex items-center justify-center gap-1.5 text-xs font-bold text-ink">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>Hedef tamamlandı (%100)</span>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="text-[11px] font-semibold text-ink/65">
+                        Kalan: {formatCurrency(Math.max(0, target - current), privacyMode)}
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {QUICK_CONTRIBUTION_AMOUNTS.map((amount) => (
+                          <button
+                            key={amount}
+                            type="button"
+                            onClick={() => onContributeGoal(goal, amount)}
+                            className="nb-btn py-1.5 px-1 text-[11px] bg-card hover:bg-lime text-ink whitespace-nowrap"
+                          >
+                            +{amount} ₺
+                          </button>
+                        ))}
+                      </div>
 
-                  <form
-                    onSubmit={(e) => handleCustomSubmit(e, goal)}
-                    className="flex items-center gap-1.5"
-                  >
-                    <input
-                      type="number"
-                      min="1"
-                      step="any"
-                      placeholder="Özel ₺"
-                      value={customAmounts[goal.id] || ''}
-                      onChange={(e) =>
-                        setCustomAmounts((prev) => ({ ...prev, [goal.id]: e.target.value }))
-                      }
-                      className="nb-input py-1.5 px-2.5 text-xs flex-1 min-w-0"
-                    />
-                    <button
-                      type="submit"
-                      className="nb-btn py-1.5 px-3 text-xs bg-sun hover:bg-sun/85 text-ink shrink-0"
-                    >
-                      Ekle
-                    </button>
-                  </form>
+                      <form
+                        onSubmit={(e) => handleCustomSubmit(e, goal)}
+                        className="flex items-center gap-1.5"
+                      >
+                        <input
+                          type="number"
+                          min="1"
+                          step="any"
+                          placeholder="Özel ₺"
+                          value={customAmounts[goal.id] || ''}
+                          onChange={(e) =>
+                            setCustomAmounts((prev) => ({ ...prev, [goal.id]: e.target.value }))
+                          }
+                          className="nb-input py-1.5 px-2.5 text-xs flex-1 min-w-0"
+                        />
+                        <button
+                          type="submit"
+                          className="nb-btn py-1.5 px-3 text-xs bg-sun hover:bg-sun/85 text-ink shrink-0"
+                        >
+                          Ekle
+                        </button>
+                      </form>
+                    </>
+                  )}
                 </div>
               </div>
             );

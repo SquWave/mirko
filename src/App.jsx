@@ -23,8 +23,23 @@ import {
   createDemoSavingsGoals,
   ensureInitialSavingsGoalsSeed,
 } from './data/savingsGoals';
+import {
+  loadOrSeedHealthData,
+  saveHealthData,
+  createDemoHealthData,
+  createEmptyHealthData,
+  HEALTH_TAG_MAP,
+} from './data/healthData';
+import {
+  loadOrSeedKnowledgeData,
+  saveKnowledgeData,
+  createDemoKnowledgeData,
+  createEmptyKnowledgeData,
+  LEARNING_TAG_MAP,
+} from './data/knowledgeData';
 import { RpgProvider, useRpg } from './rpg/RpgContext';
-import { formatLevelDative } from './rpg/rpgConfig';
+import { RPG_STAT_META, formatLevelDative } from './rpg/rpgConfig';
+import { toLocalDateKey } from './rpg/rpgDemoData';
 import { hasSeededRpgStore } from './rpg/rpgStorage';
 import { MEDIA } from './data/media';
 import { formatCurrency } from './utils/formatters';
@@ -45,6 +60,13 @@ const readTabFromHash = () => {
   if (typeof window === 'undefined') return 'hub';
   const slug = window.location.hash.replace(/^#\/?/, '').trim().toLowerCase();
   return VALID_TABS.has(slug) ? slug : 'hub';
+};
+
+const createRecordId = (prefix) => {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}_${crypto.randomUUID()}`;
+  }
+  return `${prefix}_${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 };
 
 /**
@@ -113,7 +135,18 @@ const AppShell = ({ initialCategories }) => {
     replaceAll: replaceSavingsGoals,
   } = useLocalStorageCollection('savings_goals');
 
+  const [healthData, setHealthData] = useState(loadOrSeedHealthData);
+  const [knowledgeData, setKnowledgeData] = useState(loadOrSeedKnowledgeData);
+
   const { enabledWidgets, toggleWidget, setWidgets } = useWidgetPreferences();
+
+  useEffect(() => {
+    saveHealthData(healthData);
+  }, [healthData]);
+
+  useEffect(() => {
+    saveKnowledgeData(knowledgeData);
+  }, [knowledgeData]);
 
   const dismissToast = useCallback(() => {
     clearTimeout(toastTimerRef.current);
@@ -137,12 +170,13 @@ const AppShell = ({ initialCategories }) => {
       fireCelebrationConfetti();
     }
 
+    const categoryMeta = RPG_STAT_META[result.activity.category] || RPG_STAT_META.wealth;
     const badgeNames = result.unlockedBadges.map((b) => b.title).join(', ');
     const toastTitle = result.leveledUp
       ? `Seviye ${formatLevelDative(result.newLevel)} Ulaştın!`
       : result.unlockedBadges.length > 0
       ? 'Yeni Rozet Kazandın!'
-      : `+${result.activity.xp} Finans XP`;
+      : `+${result.activity.xp} ${categoryMeta.label} XP`;
     const toastSubtitle =
       result.leveledUp && badgeNames
         ? `+${result.activity.xp} XP kazandın ve yeni rozet açtın.`
@@ -156,6 +190,7 @@ const AppShell = ({ initialCategories }) => {
     setToast({
       id: toastId,
       leveledUp: result.leveledUp,
+      category: result.activity.category,
       variant: isCelebration ? 'celebration' : 'card',
       title: toastTitle,
       subtitle: toastSubtitle,
@@ -201,16 +236,21 @@ const AppShell = ({ initialCategories }) => {
       if (!goal || numericAmount <= 0) return;
 
       const prevCurrent = Math.max(0, Number(goal.currentAmount) || 0);
-      const nextCurrent = prevCurrent + numericAmount;
       const target = Math.max(1, Number(goal.targetAmount) || 1);
-      const completedNow = prevCurrent < target && nextCurrent >= target;
+      // Do not allow contributions or XP once a goal is already completed (100%)
+      if (prevCurrent >= target) return;
+
+      const nextCurrent = Math.min(target, prevCurrent + numericAmount);
+      const appliedAmount = nextCurrent - prevCurrent;
+      if (appliedAmount <= 0) return;
+      const completedNow = nextCurrent >= target;
 
       await updateSavingsGoal({ ...goal, currentAmount: nextCurrent });
 
       const result = logAction({
         category: 'wealth',
         title: completedNow ? 'Hedef Tamamlandı' : 'Birikim Katkısı',
-        description: `${goal.name} hedefine +${formatCurrency(numericAmount)} eklendi`,
+        description: `${goal.name} hedefine +${formatCurrency(appliedAmount)} eklendi`,
         xp: 30,
         source: 'savings_goal',
       });
@@ -219,6 +259,213 @@ const AppShell = ({ initialCategories }) => {
     },
     [updateSavingsGoal, logAction, handleActionFeedback]
   );
+
+  // Sync water intake entry into mirko_health_data (shared between Hub Quick Action & Sağlık view)
+  const appendWaterEntry = useCallback((amountMl) => {
+    const ml = Math.max(1, Math.round(Number(amountMl) || 0));
+    const nowIso = new Date().toISOString();
+    const entry = {
+      id: createRecordId('water'),
+      amountMl: ml,
+      dateKey: toLocalDateKey(nowIso),
+      timestamp: nowIso,
+    };
+    setHealthData((prev) => ({
+      ...prev,
+      waterLogs: [entry, ...prev.waterLogs],
+    }));
+  }, []);
+
+  const handleLogWater = useCallback(
+    (amountMl) => {
+      const ml = Math.max(1, Math.round(Number(amountMl) || 0));
+      appendWaterEntry(ml);
+
+      const result = logAction({
+        category: 'health',
+        title: 'Su Kaydı',
+        description: `${ml} ml su içildi`,
+        xp: 20,
+        source: 'health_water',
+      });
+
+      handleActionFeedback(result, { showXpToast: true });
+    },
+    [appendWaterEntry, logAction, handleActionFeedback]
+  );
+
+  const handleLogSleep = useCallback(
+    ({ hours, note }) => {
+      const safeHours = Number(hours);
+      if (!Number.isFinite(safeHours) || safeHours <= 0) return;
+
+      const nowIso = new Date().toISOString();
+      const entry = {
+        id: createRecordId('sleep'),
+        hours: safeHours,
+        note: note || '',
+        dateKey: toLocalDateKey(nowIso),
+        timestamp: nowIso,
+      };
+      setHealthData((prev) => ({
+        ...prev,
+        sleepLogs: [entry, ...prev.sleepLogs],
+      }));
+
+      const hoursText = safeHours.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
+      const result = logAction({
+        category: 'health',
+        title: 'Uyku Kaydı',
+        description: note ? `${hoursText} saat uyku (${note})` : `${hoursText} saat uyku kaydedildi`,
+        xp: 25,
+        source: 'health_sleep',
+      });
+
+      handleActionFeedback(result, { showXpToast: true });
+    },
+    [logAction, handleActionFeedback]
+  );
+
+  const handleDeleteSleep = useCallback((id) => {
+    setHealthData((prev) => ({
+      ...prev,
+      sleepLogs: prev.sleepLogs.filter((item) => item.id !== id),
+    }));
+  }, []);
+
+  const handleAddHealthActivity = useCallback(
+    ({ tag, title, durationMin, note }) => {
+      const nowIso = new Date().toISOString();
+      const tagLabel = HEALTH_TAG_MAP[tag]?.label || 'Aktivite';
+      const entry = {
+        id: createRecordId('hact'),
+        tag,
+        title,
+        durationMin,
+        note: note || '',
+        dateKey: toLocalDateKey(nowIso),
+        timestamp: nowIso,
+      };
+      setHealthData((prev) => ({
+        ...prev,
+        activityLogs: [entry, ...prev.activityLogs],
+      }));
+
+      const result = logAction({
+        category: 'health',
+        title: tagLabel,
+        description: `${title} (${durationMin} dk)`,
+        xp: 30,
+        source: 'health_activity',
+      });
+
+      handleActionFeedback(result, { showXpToast: true });
+    },
+    [logAction, handleActionFeedback]
+  );
+
+  const handleDeleteHealthActivity = useCallback((id) => {
+    setHealthData((prev) => ({
+      ...prev,
+      activityLogs: prev.activityLogs.filter((item) => item.id !== id),
+    }));
+  }, []);
+
+  const handleCompleteFocusSession = useCallback(
+    ({ preset, topic }) => {
+      if (!preset) return;
+      if (preset.isBreak) {
+        toastIdRef.current += 1;
+        const toastId = toastIdRef.current;
+        clearTimeout(toastTimerRef.current);
+        setToast({
+          id: toastId,
+          leveledUp: false,
+          category: 'health',
+          variant: 'card',
+          title: 'Mola Tamamlandı',
+          subtitle: 'Kısa dinlenme bitti. Yeni odak bloğuna hazırsın.',
+          badges: [],
+        });
+        toastTimerRef.current = setTimeout(() => {
+          setToast((current) => (current && current.id === toastId ? null : current));
+        }, 3200);
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      const entry = {
+        id: createRecordId('focus'),
+        presetId: preset.id,
+        label: preset.label,
+        durationMin: preset.minutes,
+        topic: topic || '',
+        dateKey: toLocalDateKey(nowIso),
+        timestamp: nowIso,
+      };
+      setKnowledgeData((prev) => ({
+        ...prev,
+        focusSessions: [entry, ...prev.focusSessions],
+      }));
+
+      const result = logAction({
+        category: 'knowledge',
+        title: 'Odak Oturumu',
+        description: topic
+          ? `${preset.minutes} dk odak: ${topic}`
+          : `${preset.minutes} dakikalık odak bloğu tamamlandı`,
+        xp: preset.xp || 35,
+        source: 'knowledge_focus',
+      });
+
+      handleActionFeedback(result, { showXpToast: true });
+    },
+    [logAction, handleActionFeedback]
+  );
+
+  const handleAddLearningLog = useCallback(
+    ({ tag, title, amountValue, amountUnit }) => {
+      const nowIso = new Date().toISOString();
+      const tagLabel = LEARNING_TAG_MAP[tag]?.label || 'Öğrenme';
+      const minutesEquivalent =
+        amountUnit === 'sayfa'
+          ? Math.max(1, Math.round(amountValue * 1.5))
+          : amountValue;
+
+      const entry = {
+        id: createRecordId('learn'),
+        tag,
+        title,
+        amountValue,
+        amountUnit,
+        minutesEquivalent,
+        dateKey: toLocalDateKey(nowIso),
+        timestamp: nowIso,
+      };
+      setKnowledgeData((prev) => ({
+        ...prev,
+        learningLogs: [entry, ...prev.learningLogs],
+      }));
+
+      const result = logAction({
+        category: 'knowledge',
+        title: tagLabel,
+        description: `${title} (${amountValue} ${amountUnit})`,
+        xp: 25,
+        source: 'knowledge_log',
+      });
+
+      handleActionFeedback(result, { showXpToast: true });
+    },
+    [logAction, handleActionFeedback]
+  );
+
+  const handleDeleteLearningLog = useCallback((id) => {
+    setKnowledgeData((prev) => ({
+      ...prev,
+      learningLogs: prev.learningLogs.filter((item) => item.id !== id),
+    }));
+  }, []);
 
   const handleNavigate = useCallback((tabId) => {
     const target = VALID_TABS.has(tabId) ? tabId : 'hub';
@@ -242,6 +489,8 @@ const AppShell = ({ initialCategories }) => {
     replaceTransactions(demoTransactions);
     replaceCategories(initialCategories);
     replaceSavingsGoals(createDemoSavingsGoals());
+    setHealthData(createDemoHealthData());
+    setKnowledgeData(createDemoKnowledgeData());
     setWidgets(DEFAULT_DEMO_WIDGETS);
     dismissToast();
     loadDemoRpg();
@@ -252,6 +501,8 @@ const AppShell = ({ initialCategories }) => {
     replaceAccounts([]);
     replaceCategories(initialCategories);
     replaceSavingsGoals([]);
+    setHealthData(createEmptyHealthData());
+    setKnowledgeData(createEmptyKnowledgeData());
     setWidgets([]);
     dismissToast();
     resetRpg();
@@ -282,9 +533,25 @@ const AppShell = ({ initialCategories }) => {
           />
         );
       case 'health':
-        return <HealthView />;
+        return (
+          <HealthView
+            healthData={healthData}
+            onLogWater={handleLogWater}
+            onLogSleep={handleLogSleep}
+            onDeleteSleep={handleDeleteSleep}
+            onAddActivity={handleAddHealthActivity}
+            onDeleteActivity={handleDeleteHealthActivity}
+          />
+        );
       case 'knowledge':
-        return <KnowledgeView />;
+        return (
+          <KnowledgeView
+            knowledgeData={knowledgeData}
+            onCompleteFocusSession={handleCompleteFocusSession}
+            onAddLearningLog={handleAddLearningLog}
+            onDeleteLearningLog={handleDeleteLearningLog}
+          />
+        );
       case 'profile':
         return <ProfileView onLoadDemoData={handleLoadMockData} />;
       case 'hub':
@@ -293,6 +560,7 @@ const AppShell = ({ initialCategories }) => {
           <HubView
             onNavigate={handleNavigate}
             onActionFeedback={handleActionFeedback}
+            onQuickWater={appendWaterEntry}
           />
         );
     }
