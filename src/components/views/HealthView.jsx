@@ -58,6 +58,7 @@ const HealthChartTooltip = ({ active, payload, label, mode }) => {
 const HealthView = ({
   healthData,
   onLogWater,
+  onDeleteWater,
   onLogSleep,
   onDeleteSleep,
   onAddActivity,
@@ -81,12 +82,17 @@ const HealthView = ({
 
   const todayKey = toLocalDateKey();
 
-  const todayWaterMl = useMemo(() => {
+  const todayWaterLogs = useMemo(() => {
     return (healthData?.waterLogs || [])
       .filter((item) => item.dateKey === todayKey)
-      .reduce((sum, item) => sum + (Number(item.amountMl) || 0), 0);
+      .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
   }, [healthData, todayKey]);
 
+  const todayWaterMl = useMemo(() => {
+    return todayWaterLogs.reduce((sum, item) => sum + (Number(item.amountMl) || 0), 0);
+  }, [todayWaterLogs]);
+
+  const waterGlassesFilled = Math.min(8, Math.floor(todayWaterMl / 250));
   const waterPercent = Math.min(100, Math.round((todayWaterMl / WATER_DAILY_GOAL_ML) * 100));
   const waterGoalReached = todayWaterMl >= WATER_DAILY_GOAL_ML;
 
@@ -244,30 +250,97 @@ const HealthView = ({
                 </div>
               )}
             </div>
+
+            {/* 8-Glass Visual Indicator (250 ml x 8 = 2.000 ml) */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-bold text-ink/70">
+                <span className="uppercase tracking-wider">Günlük Bardak Takibi</span>
+                <span>{waterGlassesFilled} / 8 bardak</span>
+              </div>
+              <div className="grid grid-cols-8 gap-1.5">
+                {Array.from({ length: 8 }, (_, idx) => {
+                  const filled = idx < waterGlassesFilled;
+                  return (
+                    <div
+                      key={idx}
+                      title={`${idx + 1}. bardak (${(idx + 1) * 250} ml) — ${
+                        filled ? 'Tamamlandı' : 'Bekliyor'
+                      }`}
+                      className={`h-9 rounded-lg border-2 flex items-center justify-center transition-colors ${
+                        filled
+                          ? 'bg-coral border-ink shadow-brutal-sm'
+                          : 'bg-cream border-ink/25'
+                      }`}
+                    >
+                      <Droplets
+                        className={`w-3.5 h-3.5 ${filled ? 'text-ink' : 'text-ink/30'}`}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
-          <div className="space-y-2">
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => onLogWater(250)}
-                className="nb-btn py-2.5 px-3 bg-coral hover:opacity-90 inline-flex items-center justify-center gap-1.5 text-sm text-ink"
-              >
-                <Droplets className="w-4 h-4 shrink-0" />
-                <span>+250 ml</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onLogWater(500)}
-                className="nb-btn py-2.5 px-3 bg-sun hover:bg-sun/85 inline-flex items-center justify-center gap-1.5 text-sm text-ink"
-              >
-                <Droplets className="w-4 h-4 shrink-0" />
-                <span>+500 ml</span>
-              </button>
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => onLogWater(250)}
+                  className="nb-btn py-2.5 px-3 bg-coral hover:opacity-90 inline-flex items-center justify-center gap-1.5 text-sm text-ink"
+                >
+                  <Droplets className="w-4 h-4 shrink-0" />
+                  <span>+250 ml</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onLogWater(500)}
+                  className="nb-btn py-2.5 px-3 bg-sun hover:bg-sun/85 inline-flex items-center justify-center gap-1.5 text-sm text-ink"
+                >
+                  <Droplets className="w-4 h-4 shrink-0" />
+                  <span>+500 ml</span>
+                </button>
+              </div>
+              <p className="text-[11px] font-medium text-ink/60">
+                Bugün sekmesindeki “+250 ml Su” hızlı aksiyonu bu sayaçla senkronizedir.
+              </p>
             </div>
-            <p className="text-[11px] font-medium text-ink/60">
-              Bugün sekmesindeki “+250 ml Su” hızlı aksiyonu bu sayaçla senkronizedir.
-            </p>
+
+            {todayWaterLogs.length > 0 && (
+              <div className="pt-2 border-t-2 border-ink/10 space-y-1.5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-ink/60">
+                  Bugünkü Su Kayıtları
+                </div>
+                <ul className="space-y-1.5 max-h-36 overflow-y-auto pr-0.5">
+                  {todayWaterLogs.slice(0, 4).map((log) => (
+                    <li
+                      key={log.id}
+                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-cream border border-ink/30 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <span className="font-display font-bold text-ink">
+                          +{log.amountMl} ml
+                        </span>
+                        <span className="text-[10px] text-ink/55 ml-1.5">
+                          {formatActivityTime(log.timestamp)}
+                        </span>
+                      </div>
+                      {onDeleteWater && (
+                        <button
+                          type="button"
+                          onClick={() => onDeleteWater(log.id)}
+                          className="p-1 rounded-lg hover:bg-coral/40 text-ink/60 hover:text-ink shrink-0"
+                          aria-label="Su kaydını sil"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         </section>
 

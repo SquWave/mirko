@@ -35,9 +35,9 @@ const QUICK_ACTIONS = [
     id: 'quick_workout',
     category: 'health',
     label: 'Egzersiz Ekle',
-    title: 'Hızlı Egzersiz',
-    description: '20 dakikalık aktif hareket tamamlandı',
-    xp: 35,
+    title: 'Egzersiz',
+    description: 'Hızlı egzersiz (20 dk)',
+    xp: 30,
     icon: Dumbbell,
     bgClass: 'bg-coral/70',
   },
@@ -46,8 +46,8 @@ const QUICK_ACTIONS = [
     category: 'knowledge',
     label: 'Odak Başlat',
     title: 'Odak Oturumu',
-    description: 'Kısa Pomodoro bloğu tamamlandı',
-    xp: 30,
+    description: '15 dk odak: Hızlı Odak Oturumu',
+    xp: 35,
     icon: Timer,
     bgClass: 'bg-sun',
   },
@@ -71,7 +71,13 @@ const POSE_MESSAGES = {
 
 const DEFAULT_ACTIVITY_LIMIT = 8;
 
-const HubView = ({ onNavigate, onActionFeedback, onQuickWater }) => {
+const HubView = ({
+  onNavigate,
+  onActionFeedback,
+  onQuickWater,
+  onQuickWorkout,
+  onQuickFocus,
+}) => {
   const {
     totalXp,
     levelProgress,
@@ -157,6 +163,10 @@ const HubView = ({ onNavigate, onActionFeedback, onQuickWater }) => {
     (action) => {
       if (action.id === 'quick_water' && onQuickWater) {
         onQuickWater(250);
+      } else if (action.id === 'quick_workout' && onQuickWorkout) {
+        onQuickWorkout();
+      } else if (action.id === 'quick_focus' && onQuickFocus) {
+        onQuickFocus();
       }
 
       const result = logAction({
@@ -206,7 +216,7 @@ const HubView = ({ onNavigate, onActionFeedback, onQuickWater }) => {
         onActionFeedback(result, { showXpToast: false });
       }
     },
-    [logAction, onActionFeedback, onQuickWater]
+    [logAction, onActionFeedback, onQuickWater, onQuickWorkout, onQuickFocus]
   );
 
   const getMascotMessage = () => {

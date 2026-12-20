@@ -19,7 +19,7 @@ export const getDateRange = (dateFilter, customRange = {}) => {
             start.setHours(0, 0, 0, 0);
             end.setHours(23, 59, 59, 999);
             break;
-        case 'week':
+        case 'week': {
             // Start of week (Monday)
             const day = now.getDay() || 7; // Get current day number, converting Sun (0) to 7
             start = new Date(now);
@@ -31,6 +31,7 @@ export const getDateRange = (dateFilter, customRange = {}) => {
             end.setHours(23, 59, 59, 999);
             if (end > now) end = new Date(now);
             break;
+        }
         case 'month':
             // Start of month (1st day)
             start.setDate(1);
@@ -104,7 +105,7 @@ export const getPeriodRanges = (dateFilter, customRange = {}) => {
             prevEnd.setHours(23, 59, 59, 999);
             break;
 
-        case 'week':
+        case 'week': {
             // This week: Monday 00:00 - Now (or Sunday 23:59 if week ended)
             const dayOfWeek = now.getDay() || 7; // Convert Sunday (0) to 7
             start = new Date(now);
@@ -118,6 +119,7 @@ export const getPeriodRanges = (dateFilter, customRange = {}) => {
             prevEnd.setDate(prevEnd.getDate() + 6);
             prevEnd.setHours(23, 59, 59, 999);
             break;
+        }
 
         case 'month':
             // This month: 1st of month 00:00 - Now
@@ -207,7 +209,7 @@ export const getPeriodRanges = (dateFilter, customRange = {}) => {
             prevEnd.setHours(23, 59, 59, 999);
             break;
 
-        case 'custom':
+        case 'custom': {
             if (customRange.start) start = new Date(customRange.start);
             if (customRange.end) end = new Date(customRange.end);
             if (!start || !end) return null;
@@ -218,6 +220,7 @@ export const getPeriodRanges = (dateFilter, customRange = {}) => {
             prevEnd = new Date(start.getTime() - 1);
             prevStart = new Date(prevEnd.getTime() - duration);
             break;
+        }
 
         default:
             return null;

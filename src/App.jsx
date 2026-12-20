@@ -276,6 +276,47 @@ const AppShell = ({ initialCategories }) => {
     }));
   }, []);
 
+  const handleDeleteWater = useCallback((id) => {
+    setHealthData((prev) => ({
+      ...prev,
+      waterLogs: prev.waterLogs.filter((item) => item.id !== id),
+    }));
+  }, []);
+
+  const appendQuickWorkout = useCallback(() => {
+    const nowIso = new Date().toISOString();
+    const entry = {
+      id: createRecordId('hact'),
+      tag: 'exercise',
+      title: 'Hızlı Egzersiz',
+      durationMin: 20,
+      note: 'Bugün ekranından eklendi',
+      dateKey: toLocalDateKey(nowIso),
+      timestamp: nowIso,
+    };
+    setHealthData((prev) => ({
+      ...prev,
+      activityLogs: [entry, ...prev.activityLogs],
+    }));
+  }, []);
+
+  const appendQuickFocus = useCallback(() => {
+    const nowIso = new Date().toISOString();
+    const entry = {
+      id: createRecordId('focus'),
+      presetId: 'focus_15',
+      label: '15 dk Hızlı',
+      durationMin: 15,
+      topic: 'Hızlı Odak Oturumu',
+      dateKey: toLocalDateKey(nowIso),
+      timestamp: nowIso,
+    };
+    setKnowledgeData((prev) => ({
+      ...prev,
+      focusSessions: [entry, ...prev.focusSessions],
+    }));
+  }, []);
+
   const handleLogWater = useCallback(
     (amountMl) => {
       const ml = Math.max(1, Math.round(Number(amountMl) || 0));
@@ -537,6 +578,7 @@ const AppShell = ({ initialCategories }) => {
           <HealthView
             healthData={healthData}
             onLogWater={handleLogWater}
+            onDeleteWater={handleDeleteWater}
             onLogSleep={handleLogSleep}
             onDeleteSleep={handleDeleteSleep}
             onAddActivity={handleAddHealthActivity}
@@ -553,7 +595,12 @@ const AppShell = ({ initialCategories }) => {
           />
         );
       case 'profile':
-        return <ProfileView onLoadDemoData={handleLoadMockData} />;
+        return (
+          <ProfileView
+            onLoadDemoData={handleLoadMockData}
+            onResetAllData={handleResetData}
+          />
+        );
       case 'hub':
       default:
         return (
@@ -561,6 +608,8 @@ const AppShell = ({ initialCategories }) => {
             onNavigate={handleNavigate}
             onActionFeedback={handleActionFeedback}
             onQuickWater={appendWaterEntry}
+            onQuickWorkout={appendQuickWorkout}
+            onQuickFocus={appendQuickFocus}
           />
         );
     }
