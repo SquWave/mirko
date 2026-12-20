@@ -131,19 +131,19 @@ const MirkoStage = ({
       .timeline()
       .fromTo(
         xpEl,
-        { opacity: 0, y: 10, scale: 0.75 },
-        { opacity: 1, y: -16, scale: 1.08, duration: 0.25, ease: 'back.out(2.2)' }
+        { opacity: 0, y: 8, scale: 0.78 },
+        { opacity: 1, y: -12, scale: 1.06, duration: 0.24, ease: 'back.out(2.2)' }
       )
       .to(xpEl, {
         opacity: 1,
-        y: -36,
+        y: -28,
         scale: 1,
         duration: 0.85,
         ease: 'power1.out',
       })
       .to(xpEl, {
         opacity: 0,
-        y: -54,
+        y: -42,
         duration: 0.35,
         ease: 'power1.in',
       });
@@ -167,13 +167,13 @@ const MirkoStage = ({
         </span>
       </div>
 
-      {/* Mascot Canvas (strictly #FFFDF7 card surface for warm fur contrast) */}
-      <div className="relative flex items-center justify-center min-h-[210px] sm:min-h-[235px] rounded-2xl bg-card border-2 border-dashed border-ink/20 px-4 pt-4 pb-2 overflow-hidden">
+      {/* Mascot Canvas (strictly #FFFDF7 card surface for warm fur contrast; overflow-visible prevents +XP clipping) */}
+      <div className="relative flex items-center justify-center min-h-[216px] sm:min-h-[240px] rounded-2xl bg-card border-2 border-dashed border-ink/20 px-4 pt-6 pb-2 overflow-visible">
         {floatingXp && (
           <div
             ref={xpRef}
             key={floatingXp.id}
-            className={`absolute top-4 right-4 sm:right-6 z-10 px-3 py-1 rounded-xl border-2 border-ink shadow-brutal-sm font-display text-sm sm:text-base font-bold text-ink pointer-events-none ${
+            className={`absolute top-2 right-3 sm:right-5 z-20 px-3 py-1 rounded-xl border-2 border-ink shadow-brutal-sm font-display text-sm sm:text-base font-bold text-ink pointer-events-none whitespace-nowrap ${
               FLOATING_XP_COLORS[floatingXp.category] || 'bg-lime'
             }`}
           >

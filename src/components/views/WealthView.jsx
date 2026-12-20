@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
-import { LayoutDashboard, Wallet, BarChart3 } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { LayoutDashboard, Wallet, BarChart3, PiggyBank, Sparkles } from 'lucide-react';
 import Dashboard from '../Dashboard';
 import WalletComponent from '../Wallet';
 import Statistics from '../Statistics';
+import SavingsGoalsCard from '../wealth/SavingsGoalsCard';
+import { useRpg } from '../../rpg/RpgContext';
 
 const WEALTH_SUBTABS = [
   { id: 'overview', label: 'Özet', icon: LayoutDashboard },
@@ -24,15 +26,33 @@ const WealthView = ({
   enabledWidgets,
   onToggleWidget,
   onReorderWidgets,
+  savingsGoals,
+  onAddGoal,
+  onContributeGoal,
+  onDeleteGoal,
 }) => {
   const [subTab, setSubTab] = useState('overview');
+  const { statProgress } = useRpg();
+  const wealthStat = statProgress.wealth;
+  const goalsRef = useRef(null);
+
+  const scrollToGoals = () => {
+    if (subTab !== 'overview') {
+      setSubTab('overview');
+      setTimeout(() => {
+        goalsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    } else {
+      goalsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
 
   return (
-    <div className="space-y-5">
-      {/* Sub-navigation bar preserving all existing budgeting screens */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-5 pb-8">
+      {/* Sub-navigation bar + live Finans XP badge */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div
-          className="inline-flex items-center gap-1.5 p-1.5 rounded-2xl bg-card border-2 border-ink shadow-brutal-sm"
+          className="inline-flex items-center gap-1.5 p-1.5 rounded-2xl bg-card border-2 border-ink shadow-brutal-sm self-start"
           role="tablist"
           aria-label="Finans bölümleri"
         >
@@ -58,20 +78,49 @@ const WealthView = ({
             );
           })}
         </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="nb-card-sm px-3 py-1.5 bg-lime/55 inline-flex items-center gap-1.5 text-xs font-bold text-ink">
+            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              Finans Sv. {wealthStat.level} · {wealthStat.xp} XP
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={scrollToGoals}
+            className="nb-btn px-3 py-1.5 bg-sun hover:bg-sun/85 inline-flex items-center gap-1.5 text-xs text-ink"
+          >
+            <PiggyBank className="w-3.5 h-3.5 shrink-0" />
+            <span>Birikim Hedefleri</span>
+          </button>
+        </div>
       </div>
 
       {/* Existing budgeting screens kept intact */}
       {subTab === 'overview' && (
-        <Dashboard
-          transactions={transactions}
-          accounts={accounts}
-          categories={categories}
-          onAddTransaction={onAddTransaction}
-          privacyMode={privacyMode}
-          enabledWidgets={enabledWidgets}
-          onToggleWidget={onToggleWidget}
-          onReorderWidgets={onReorderWidgets}
-        />
+        <div className="space-y-6">
+          <Dashboard
+            transactions={transactions}
+            accounts={accounts}
+            categories={categories}
+            onAddTransaction={onAddTransaction}
+            privacyMode={privacyMode}
+            enabledWidgets={enabledWidgets}
+            onToggleWidget={onToggleWidget}
+            onReorderWidgets={onReorderWidgets}
+          />
+
+          <div ref={goalsRef} className="scroll-mt-20">
+            <SavingsGoalsCard
+              goals={savingsGoals}
+              onAddGoal={onAddGoal}
+              onContributeGoal={onContributeGoal}
+              onDeleteGoal={onDeleteGoal}
+              privacyMode={privacyMode}
+            />
+          </div>
+        </div>
       )}
 
       {subTab === 'wallet' && (

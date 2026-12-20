@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import gsap from 'gsap';
-import { Trophy, Sparkles, X } from 'lucide-react';
+import { Trophy, Sparkles, Wallet, X } from 'lucide-react';
 import { prefersReducedMotion } from '../../utils/motion';
 
 const CelebrationToast = ({ toast, onClose }) => {
@@ -18,8 +18,8 @@ const CelebrationToast = ({ toast, onClose }) => {
 
     gsap.fromTo(
       el,
-      { y: 18, opacity: 0, scale: 0.96 },
-      { y: 0, opacity: 1, scale: 1, duration: 0.3, ease: 'back.out(1.8)' }
+      { y: -14, opacity: 0, scale: 0.96 },
+      { y: 0, opacity: 1, scale: 1, duration: 0.28, ease: 'back.out(1.8)' }
     );
   }, [toast]);
 
@@ -27,18 +27,18 @@ const CelebrationToast = ({ toast, onClose }) => {
 
   const isLevelUp = Boolean(toast.leveledUp);
   const hasBadges = Array.isArray(toast.badges) && toast.badges.length > 0;
-  const Icon = isLevelUp ? Sparkles : Trophy;
+  const Icon = isLevelUp ? Sparkles : hasBadges ? Trophy : Wallet;
 
   return (
     <div
-      className="fixed bottom-20 md:bottom-6 left-3 right-3 sm:left-auto sm:right-6 z-50 sm:w-full sm:max-w-sm pointer-events-none"
+      className="fixed top-20 left-3 right-3 sm:left-auto sm:right-4 z-50 sm:w-full sm:max-w-sm pointer-events-none"
       role="status"
       aria-live="polite"
     >
       <div
         ref={toastRef}
         className={`nb-card p-3.5 sm:p-4 pointer-events-auto flex items-start gap-3 ${
-          isLevelUp ? 'bg-sun' : 'bg-lime'
+          isLevelUp ? 'bg-sun' : toast.variant === 'card' ? 'bg-card' : 'bg-lime'
         }`}
       >
         <div className="w-10 h-10 rounded-xl bg-card border-2 border-ink shadow-brutal-sm flex items-center justify-center shrink-0">

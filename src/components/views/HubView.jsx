@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import gsap from 'gsap';
-import confetti from 'canvas-confetti';
 import {
   Flame,
   Trophy,
@@ -20,7 +19,6 @@ import { useRpg } from '../../rpg/RpgContext';
 import { getRpgIcon } from '../../rpg/badgeIcons';
 import { prefersReducedMotion } from '../../utils/motion';
 import MirkoStage from '../hub/MirkoStage';
-import CelebrationToast from '../common/CelebrationToast';
 
 const QUICK_ACTIONS = [
   {
@@ -73,22 +71,7 @@ const POSE_MESSAGES = {
 
 const DEFAULT_ACTIVITY_LIMIT = 8;
 
-const fireCelebrationConfetti = () => {
-  if (prefersReducedMotion()) return;
-  try {
-    confetti({
-      particleCount: 75,
-      spread: 72,
-      origin: { y: 0.62 },
-      colors: ['#FFD65A', '#B8F36B', '#FF8B70', '#202020'],
-      disableForReducedMotion: true,
-    });
-  } catch (error) {
-    console.error('Confetti error:', error);
-  }
-};
-
-const HubView = ({ onNavigate }) => {
+const HubView = ({ onNavigate, onActionFeedback }) => {
   const {
     totalXp,
     levelProgress,
@@ -104,12 +87,10 @@ const HubView = ({ onNavigate }) => {
   const [activeReaction, setActiveReaction] = useState(null);
   const [floatingXp, setFloatingXp] = useState(null);
   const [reactionKey, setReactionKey] = useState(0);
-  const [toast, setToast] = useState(null);
   const [showAllActivities, setShowAllActivities] = useState(false);
 
   const poseTimerRef = useRef(null);
   const xpTimerRef = useRef(null);
-  const toastTimerRef = useRef(null);
   const overallBarRef = useRef(null);
   const statBarRefs = useRef({});
   const reactionIdRef = useRef(0);
@@ -117,7 +98,6 @@ const HubView = ({ onNavigate }) => {
   const isLowActivity = streak.current === 0 || activities.length === 0;
   const activeReactionSafe = isLowActivity ? null : activeReaction;
   const floatingXpSafe = isLowActivity ? null : floatingXp;
-  const toastSafe = isLowActivity ? null : toast;
   const basePose = isLowActivity ? 'tired' : 'idle';
   const currentPose = activeReactionSafe ? activeReactionSafe.pose : basePose;
 
@@ -126,7 +106,6 @@ const HubView = ({ onNavigate }) => {
     if (isLowActivity) {
       clearTimeout(poseTimerRef.current);
       clearTimeout(xpTimerRef.current);
-      clearTimeout(toastTimerRef.current);
     }
   }, [isLowActivity]);
 
@@ -135,7 +114,6 @@ const HubView = ({ onNavigate }) => {
     return () => {
       clearTimeout(poseTimerRef.current);
       clearTimeout(xpTimerRef.current);
-      clearTimeout(toastTimerRef.current);
     };
   }, []);
 
@@ -175,83 +153,57 @@ const HubView = ({ onNavigate }) => {
     });
   }, [levelProgress.progressPercent, wealthPct, healthPct, knowledgePct]);
 
-  const dismissToast = useCallback(() => {
-    clearTimeout(toastTimerRef.current);
-    setToast(null);
-  }, []);
+  const handleQuickAction = useCallback(
+    (action) => {
+      const result = logAction({
+        category: action.category,
+        title: action.title,
+        description: action.description,
+        xp: action.xp,
+        source: 'hub_quick_action',
+      });
+      if (!result) return;
 
-  const handleQuickAction = (action) => {
-    const result = logAction({
-      category: action.category,
-      title: action.title,
-      description: action.description,
-      xp: action.xp,
-      source: 'hub_quick_action',
-    });
-    if (!result) return;
+      reactionIdRef.current += 1;
+      const reactionId = reactionIdRef.current;
+      const isCelebration = result.leveledUp || result.unlockedBadges.length > 0;
+      const targetPose = isCelebration ? 'levelup' : action.category;
 
-    reactionIdRef.current += 1;
-    const reactionId = reactionIdRef.current;
-    const isCelebration = result.leveledUp || result.unlockedBadges.length > 0;
-    const targetPose = isCelebration ? 'levelup' : action.category;
+      const reactionMessage = result.leveledUp
+        ? `Tebrikler! Seviye ${formatLevelDative(result.newLevel)} yükseldin!`
+        : result.unlockedBadges.length > 0
+        ? `Yeni rozet açıldı: ${result.unlockedBadges.map((b) => b.title).join(', ')}!`
+        : POSE_MESSAGES[action.category];
 
-    const reactionMessage = result.leveledUp
-      ? `Tebrikler! Seviye ${formatLevelDative(result.newLevel)} yükseldin!`
-      : result.unlockedBadges.length > 0
-      ? `Yeni rozet açıldı: ${result.unlockedBadges.map((b) => b.title).join(', ')}!`
-      : POSE_MESSAGES[action.category];
+      clearTimeout(poseTimerRef.current);
+      clearTimeout(xpTimerRef.current);
 
-    clearTimeout(poseTimerRef.current);
-    clearTimeout(xpTimerRef.current);
-
-    setActiveReaction({ pose: targetPose, message: reactionMessage });
-    setReactionKey((prev) => prev + 1);
-    setFloatingXp({
-      id: reactionId,
-      amount: result.activity.xp,
-      category: isCelebration ? 'levelup' : action.category,
-    });
-
-    // Return smoothly to idle pose after ~2.5s (slightly longer for celebration)
-    poseTimerRef.current = setTimeout(
-      () => {
-        setActiveReaction(null);
-      },
-      isCelebration ? 3200 : 2500
-    );
-
-    xpTimerRef.current = setTimeout(() => {
-      setFloatingXp((current) => (current && current.id === reactionId ? null : current));
-    }, 1550);
-
-    if (isCelebration) {
-      fireCelebrationConfetti();
-
-      const badgeNames = result.unlockedBadges.map((b) => b.title).join(', ');
-      const toastTitle = result.leveledUp
-        ? `Seviye ${formatLevelDative(result.newLevel)} Ulaştın!`
-        : 'Yeni Rozet Kazandın!';
-      const toastSubtitle =
-        result.leveledUp && badgeNames
-          ? `+${result.activity.xp} XP kazandın ve yeni rozet açtın.`
-          : result.leveledUp
-          ? `${result.activity.title} ile seviye atladın (+${result.activity.xp} XP).`
-          : `${result.activity.title} tamamlandı (+${result.activity.xp} XP).`;
-
-      clearTimeout(toastTimerRef.current);
-      setToast({
+      setActiveReaction({ pose: targetPose, message: reactionMessage });
+      setReactionKey((prev) => prev + 1);
+      setFloatingXp({
         id: reactionId,
-        leveledUp: result.leveledUp,
-        title: toastTitle,
-        subtitle: toastSubtitle,
-        badges: result.unlockedBadges,
+        amount: result.activity.xp,
+        category: isCelebration ? 'levelup' : action.category,
       });
 
-      toastTimerRef.current = setTimeout(() => {
-        setToast((current) => (current && current.id === reactionId ? null : current));
-      }, 5000);
-    }
-  };
+      // Return smoothly to idle pose after ~2.5s (slightly longer for celebration)
+      poseTimerRef.current = setTimeout(
+        () => {
+          setActiveReaction(null);
+        },
+        isCelebration ? 3200 : 2500
+      );
+
+      xpTimerRef.current = setTimeout(() => {
+        setFloatingXp((current) => (current && current.id === reactionId ? null : current));
+      }, 1550);
+
+      if (onActionFeedback) {
+        onActionFeedback(result, { showXpToast: false });
+      }
+    },
+    [logAction, onActionFeedback]
+  );
 
   const getMascotMessage = () => {
     if (activeReactionSafe?.message) return activeReactionSafe.message;
@@ -577,9 +529,6 @@ const HubView = ({ onNavigate }) => {
           </>
         )}
       </div>
-
-      {/* Neo-brutalist Toast Notification for Level Up & Badge Unlocks */}
-      <CelebrationToast toast={toastSafe} onClose={dismissToast} />
     </div>
   );
 };

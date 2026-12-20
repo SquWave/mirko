@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   Home,
   Wallet,
@@ -19,9 +19,17 @@ import { useLocalStorageCollection } from './hooks/useLocalStorageCollection';
 import { useWidgetPreferences } from './hooks/useWidgetPreferences';
 import { DEFAULT_INCOME_CATEGORIES, DEFAULT_EXPENSE_CATEGORIES } from './data/defaultCategories';
 import { createMockData, DEFAULT_DEMO_WIDGETS } from './data/mockData';
+import {
+  createDemoSavingsGoals,
+  ensureInitialSavingsGoalsSeed,
+} from './data/savingsGoals';
 import { RpgProvider, useRpg } from './rpg/RpgContext';
+import { formatLevelDative } from './rpg/rpgConfig';
 import { hasSeededRpgStore } from './rpg/rpgStorage';
 import { MEDIA } from './data/media';
+import { formatCurrency } from './utils/formatters';
+import { fireCelebrationConfetti } from './utils/celebration';
+import CelebrationToast from './components/common/CelebrationToast';
 
 const NAV_ITEMS = [
   { id: 'hub', label: 'Bugün', icon: Home },
@@ -71,7 +79,10 @@ const ensureInitialBudgetSeed = (initialCategories) => {
 const AppShell = ({ initialCategories }) => {
   const [activeTab, setActiveTab] = useState(readTabFromHash);
   const [privacyMode, setPrivacyMode] = useState(false);
-  const { loadDemoRpg, resetRpg } = useRpg();
+  const [toast, setToast] = useState(null);
+  const toastTimerRef = useRef(null);
+  const toastIdRef = useRef(0);
+  const { loadDemoRpg, resetRpg, logAction } = useRpg();
 
   const {
     data: transactions,
@@ -94,7 +105,120 @@ const AppShell = ({ initialCategories }) => {
     initialCategories
   );
 
+  const {
+    data: savingsGoals,
+    add: addSavingsGoal,
+    update: updateSavingsGoal,
+    remove: removeSavingsGoal,
+    replaceAll: replaceSavingsGoals,
+  } = useLocalStorageCollection('savings_goals');
+
   const { enabledWidgets, toggleWidget, setWidgets } = useWidgetPreferences();
+
+  const dismissToast = useCallback(() => {
+    clearTimeout(toastTimerRef.current);
+    setToast(null);
+  }, []);
+
+  useEffect(() => {
+    return () => clearTimeout(toastTimerRef.current);
+  }, []);
+
+  const handleActionFeedback = useCallback((result, { showXpToast = true } = {}) => {
+    if (!result) return;
+
+    const isCelebration = result.leveledUp || result.unlockedBadges.length > 0;
+    if (!isCelebration && !showXpToast) return;
+
+    toastIdRef.current += 1;
+    const toastId = toastIdRef.current;
+
+    if (isCelebration) {
+      fireCelebrationConfetti();
+    }
+
+    const badgeNames = result.unlockedBadges.map((b) => b.title).join(', ');
+    const toastTitle = result.leveledUp
+      ? `Seviye ${formatLevelDative(result.newLevel)} Ulaştın!`
+      : result.unlockedBadges.length > 0
+      ? 'Yeni Rozet Kazandın!'
+      : `+${result.activity.xp} Finans XP`;
+    const toastSubtitle =
+      result.leveledUp && badgeNames
+        ? `+${result.activity.xp} XP kazandın ve yeni rozet açtın.`
+        : result.leveledUp
+        ? `${result.activity.title} ile seviye atladın (+${result.activity.xp} XP).`
+        : result.unlockedBadges.length > 0
+        ? `${result.activity.title} tamamlandı (+${result.activity.xp} XP).`
+        : result.activity.description || result.activity.title;
+
+    clearTimeout(toastTimerRef.current);
+    setToast({
+      id: toastId,
+      leveledUp: result.leveledUp,
+      variant: isCelebration ? 'celebration' : 'card',
+      title: toastTitle,
+      subtitle: toastSubtitle,
+      badges: result.unlockedBadges,
+    });
+
+    toastTimerRef.current = setTimeout(
+      () => {
+        setToast((current) => (current && current.id === toastId ? null : current));
+      },
+      isCelebration ? 5000 : 3200
+    );
+  }, []);
+
+  const handleAddTransactionWithRpg = useCallback(
+    async (tx) => {
+      const created = await addTransaction(tx);
+
+      if (tx && (tx.type === 'income' || tx.type === 'expense')) {
+        const sign = tx.type === 'income' ? '+' : '-';
+        const label = tx.description || tx.category || (tx.type === 'income' ? 'Gelir' : 'Gider');
+        const amountText = `${sign}${formatCurrency(Number(tx.amount) || 0)}`;
+
+        const result = logAction({
+          category: 'wealth',
+          title: tx.type === 'income' ? 'Gelir Kaydı' : 'Harcama Kaydı',
+          description: `${label} kaydedildi (${amountText})`,
+          xp: 20,
+          source: 'wealth_transaction',
+        });
+
+        handleActionFeedback(result, { showXpToast: true });
+      }
+
+      return created;
+    },
+    [addTransaction, logAction, handleActionFeedback]
+  );
+
+  const handleContributeGoal = useCallback(
+    async (goal, amount) => {
+      const numericAmount = Math.round(Number(amount) || 0);
+      if (!goal || numericAmount <= 0) return;
+
+      const prevCurrent = Math.max(0, Number(goal.currentAmount) || 0);
+      const nextCurrent = prevCurrent + numericAmount;
+      const target = Math.max(1, Number(goal.targetAmount) || 1);
+      const completedNow = prevCurrent < target && nextCurrent >= target;
+
+      await updateSavingsGoal({ ...goal, currentAmount: nextCurrent });
+
+      const result = logAction({
+        category: 'wealth',
+        title: completedNow ? 'Hedef Tamamlandı' : 'Birikim Katkısı',
+        description: `${goal.name} hedefine +${formatCurrency(numericAmount)} eklendi`,
+        xp: 30,
+        source: 'savings_goal',
+      });
+
+      handleActionFeedback(result, { showXpToast: true });
+    },
+    [updateSavingsGoal, logAction, handleActionFeedback]
+  );
 
   const handleNavigate = useCallback((tabId) => {
     const target = VALID_TABS.has(tabId) ? tabId : 'hub';
@@ -117,7 +241,9 @@ const AppShell = ({ initialCategories }) => {
     replaceAccounts(demoAccounts);
     replaceTransactions(demoTransactions);
     replaceCategories(initialCategories);
+    replaceSavingsGoals(createDemoSavingsGoals());
     setWidgets(DEFAULT_DEMO_WIDGETS);
+    dismissToast();
     loadDemoRpg();
   };
 
@@ -125,7 +251,9 @@ const AppShell = ({ initialCategories }) => {
     replaceTransactions([]);
     replaceAccounts([]);
     replaceCategories(initialCategories);
+    replaceSavingsGoals([]);
     setWidgets([]);
+    dismissToast();
     resetRpg();
   };
 
@@ -135,7 +263,7 @@ const AppShell = ({ initialCategories }) => {
         return (
           <WealthView
             transactions={transactions}
-            onAddTransaction={addTransaction}
+            onAddTransaction={handleAddTransactionWithRpg}
             onUpdateTransaction={updateTransaction}
             onDeleteTransaction={removeTransaction}
             accounts={accounts}
@@ -147,6 +275,10 @@ const AppShell = ({ initialCategories }) => {
             enabledWidgets={enabledWidgets}
             onToggleWidget={toggleWidget}
             onReorderWidgets={setWidgets}
+            savingsGoals={savingsGoals}
+            onAddGoal={addSavingsGoal}
+            onContributeGoal={handleContributeGoal}
+            onDeleteGoal={removeSavingsGoal}
           />
         );
       case 'health':
@@ -157,7 +289,12 @@ const AppShell = ({ initialCategories }) => {
         return <ProfileView onLoadDemoData={handleLoadMockData} />;
       case 'hub':
       default:
-        return <HubView onNavigate={handleNavigate} />;
+        return (
+          <HubView
+            onNavigate={handleNavigate}
+            onActionFeedback={handleActionFeedback}
+          />
+        );
     }
   };
 
@@ -280,6 +417,8 @@ const AppShell = ({ initialCategories }) => {
           })}
         </div>
       </nav>
+      {/* Global Neo-brutalist Toast (top-right, below sticky header) */}
+      <CelebrationToast toast={toast} onClose={dismissToast} />
     </div>
   );
 };
@@ -290,9 +429,10 @@ const App = () => {
     []
   );
 
-  // Seed initial student budgeting demo data once before RpgProvider sets mirko_rpg_meta
+  // Seed initial student budgeting demo data and savings goals once before hooks read localStorage
   useState(() => {
     ensureInitialBudgetSeed(initialCategories);
+    ensureInitialSavingsGoalsSeed();
     return true;
   });
 
