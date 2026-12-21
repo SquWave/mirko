@@ -107,7 +107,7 @@ const QuickTransactionWidget = ({
   };
 
   return (
-    <div className="nb-card overflow-hidden">
+    <div className="nb-card overflow-hidden h-full flex flex-col">
       {/* Header */}
       <div className="p-4 flex justify-between items-center border-b-2 border-ink bg-cream">
         <h3 className="font-display text-base font-bold text-ink">Hızlı İşlem &amp; Son Kayıtlar</h3>

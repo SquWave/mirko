@@ -571,25 +571,24 @@ const HealthView = ({
         </section>
       </div>
 
-      {/* Bottom Row: Smart Category Activity Log + Weekly Recharts Chart */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* Activity & Habit Log */}
-        <section className="nb-card p-4 sm:p-5 bg-card lg:col-span-7 space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h2 className="font-display text-lg font-bold text-ink">
-                Aktivite &amp; Alışkanlık Günlüğü
-              </h2>
-              <p className="text-xs text-ink/70 font-medium">
-                Egzersiz veya beslenme kaydını hızlıca ekle.
-              </p>
-            </div>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-lime border border-ink text-[11px] font-bold text-ink shrink-0">
-              <Sparkles className="w-3 h-3 shrink-0" />
-              +30 XP
-            </span>
+      {/* Middle Row: Full-width Aktivite & Alışkanlık Günlüğü (form left, list right) */}
+      <section className="nb-card p-4 sm:p-5 bg-card space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="font-display text-lg font-bold text-ink">
+              Aktivite &amp; Alışkanlık Günlüğü
+            </h2>
+            <p className="text-xs text-ink/70 font-medium">
+              Egzersiz veya beslenme kaydını hızlıca ekle.
+            </p>
           </div>
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-lime border border-ink text-[11px] font-bold text-ink shrink-0">
+            <Sparkles className="w-3 h-3 shrink-0" />
+            +30 XP
+          </span>
+        </div>
 
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
           <form onSubmit={handleActivitySubmit} className="nb-card-sm p-3.5 bg-cream space-y-3">
             {/* Two clear categories: Egzersiz & Beslenme */}
             <div className="flex flex-wrap gap-1.5">
@@ -787,10 +786,11 @@ const HealthView = ({
               </ul>
             )}
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* Weekly Health Chart (Su / Egzersiz / Uyku) */}
-        <section className="nb-card p-4 sm:p-5 bg-card lg:col-span-5 space-y-4">
+      {/* Bottom Row: Full-width Haftalık Sağlık Chart (matching Haftalık Öğrenme) */}
+      <section className="nb-card p-4 sm:p-5 bg-card space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <BarChart3 className="w-4 h-4 text-ink shrink-0" />
@@ -878,8 +878,7 @@ const HealthView = ({
                 ? 'Son 7 gündeki günlük ortalama uyku süren (sa).'
                 : 'Son 7 gündeki toplam egzersiz süren (dk).'}
           </p>
-        </section>
-      </div>
+      </section>
     </div>
   );
 };

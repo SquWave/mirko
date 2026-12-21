@@ -198,9 +198,9 @@ const KnowledgeView = ({
       </div>
 
       {/* Top Row: Pomodoro Timer + Learning Log */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         {/* Pomodoro / Focus Timer */}
-        <section className="nb-card p-4 sm:p-5 bg-card lg:col-span-5 space-y-4">
+        <section className="nb-card p-4 sm:p-5 bg-card lg:col-span-5 h-full flex flex-col gap-4">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-10 h-10 rounded-xl bg-sun border-2 border-ink shadow-brutal-sm flex items-center justify-center shrink-0">
@@ -396,7 +396,7 @@ const KnowledgeView = ({
         </section>
 
         {/* Learning Log */}
-        <section className="nb-card p-4 sm:p-5 bg-card lg:col-span-7 space-y-4">
+        <section className="nb-card p-4 sm:p-5 bg-card lg:col-span-7 h-full flex flex-col gap-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="font-display text-lg font-bold text-ink">Öğrenme Günlüğü</h2>

@@ -199,7 +199,7 @@ const ProfileView = () => {
               </span>
             </div>
 
-            <div className="space-y-1 max-w-md">
+            <div className="space-y-1 flex-1 w-full">
               <div className="flex flex-wrap justify-between gap-1 text-xs font-bold text-ink/80">
                 <span>
                   {levelProgress.currentLevelXp} / {levelProgress.xpForNextLevel} XP

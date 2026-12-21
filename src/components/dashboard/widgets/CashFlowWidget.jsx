@@ -38,7 +38,7 @@ const CashFlowWidget = ({ transactions = [], privacyMode = false }) => {
   };
 
   return (
-    <div className="nb-card p-4 sm:p-5">
+    <div className="nb-card p-4 sm:p-5 h-full flex flex-col">
       <div className="flex items-center justify-between mb-4">
         <h3 className="font-display text-base font-bold text-ink">Nakit Akışı</h3>
         <span className="text-[11px] font-bold px-2 py-0.5 rounded-md border-2 border-ink bg-cream text-ink">
@@ -46,10 +46,10 @@ const CashFlowWidget = ({ transactions = [], privacyMode = false }) => {
         </span>
       </div>
 
-      <div className="grid grid-cols-3 gap-2.5">
+      <div className="grid grid-cols-3 gap-2.5 flex-1">
         {/* Net */}
         <div
-          className={`p-3 rounded-xl border-2 border-ink text-center ${
+          className={`p-3 rounded-xl border-2 border-ink text-center flex flex-col items-center justify-center ${
             net >= 0 ? 'bg-lime' : 'bg-coral'
           }`}
         >
@@ -57,29 +57,29 @@ const CashFlowWidget = ({ transactions = [], privacyMode = false }) => {
             <Handshake className="w-4 h-4 text-ink" />
           </div>
           <div className="text-[11px] font-bold uppercase text-ink/75 mb-0.5">Net</div>
-          <div className="font-display text-xs sm:text-sm font-bold text-ink truncate">
+          <div className="font-display text-xs sm:text-sm font-bold text-ink truncate max-w-full">
             {displayValue(net, net >= 0 ? '+' : '')}
           </div>
         </div>
 
         {/* Income */}
-        <div className="p-3 rounded-xl border-2 border-ink bg-cream text-center">
+        <div className="p-3 rounded-xl border-2 border-ink bg-cream text-center flex flex-col items-center justify-center">
           <div className="inline-flex p-1.5 rounded-lg border-2 border-ink bg-lime mb-1.5">
             <TrendingUp className="w-4 h-4 text-ink" />
           </div>
           <div className="text-[11px] font-bold uppercase text-ink/75 mb-0.5">Gelir</div>
-          <div className="font-display text-xs sm:text-sm font-bold text-ink truncate">
+          <div className="font-display text-xs sm:text-sm font-bold text-ink truncate max-w-full">
             {displayValue(income, '+')}
           </div>
         </div>
 
         {/* Expense */}
-        <div className="p-3 rounded-xl border-2 border-ink bg-cream text-center">
+        <div className="p-3 rounded-xl border-2 border-ink bg-cream text-center flex flex-col items-center justify-center">
           <div className="inline-flex p-1.5 rounded-lg border-2 border-ink bg-coral mb-1.5">
             <TrendingDown className="w-4 h-4 text-ink" />
           </div>
           <div className="text-[11px] font-bold uppercase text-ink/75 mb-0.5">Gider</div>
-          <div className="font-display text-xs sm:text-sm font-bold text-ink truncate">
+          <div className="font-display text-xs sm:text-sm font-bold text-ink truncate max-w-full">
             {displayValue(expense, '-')}
           </div>
         </div>

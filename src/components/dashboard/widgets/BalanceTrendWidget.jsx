@@ -112,7 +112,7 @@ const BalanceTrendWidget = ({
 
   if (data.length === 0) {
     return (
-      <div className="nb-card p-5 h-56 flex flex-col justify-between">
+      <div className="nb-card p-5 h-full min-h-[224px] flex flex-col justify-between">
         <h3 className="font-display text-base font-bold text-ink">Bakiye Eğilimi</h3>
         <div className="flex-1 flex items-center justify-center text-sm font-medium text-ink/60">
           Görüntülenecek veri yok
@@ -122,7 +122,7 @@ const BalanceTrendWidget = ({
   }
 
   return (
-    <div className="nb-card p-4 sm:p-5">
+    <div className="nb-card p-4 sm:p-5 h-full flex flex-col">
       <div className="flex justify-between items-center mb-3 gap-2">
         <h3 className="font-display text-base font-bold text-ink">Bakiye Eğilimi</h3>
         <div className="font-display text-sm font-bold px-2.5 py-0.5 rounded-lg border-2 border-ink bg-lime text-ink">
@@ -134,7 +134,7 @@ const BalanceTrendWidget = ({
         </div>
       </div>
 
-      <div style={{ width: '100%', height: 150 }}>
+      <div className="flex-1 min-h-[150px] w-full">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data}>
             <defs>
