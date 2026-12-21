@@ -7,6 +7,7 @@ import {
   User,
   Eye,
   EyeOff,
+  HelpCircle,
   Database,
   RotateCcw,
 } from 'lucide-react';
@@ -49,6 +50,7 @@ import { formatCurrency } from './utils/formatters';
 import { fireCelebrationConfetti } from './utils/celebration';
 import { unlockFocusChimeAudio, playFocusChime } from './utils/sound';
 import CelebrationToast from './components/common/CelebrationToast';
+import WelcomeModal from './components/common/WelcomeModal';
 
 const NAV_ITEMS = [
   { id: 'hub', labelKey: 'nav.hub', icon: Home },
@@ -61,6 +63,26 @@ const NAV_ITEMS = [
 const VALID_TABS = new Set(NAV_ITEMS.map((item) => item.id));
 const DAILY_BUDGET_CHECK_KEY = 'mirko_daily_budget_check';
 const FOCUS_SOUND_KEY = 'mirko_focus_sound_enabled';
+const WELCOME_SEEN_KEY = 'mirko_welcome_seen';
+
+const hasSeenWelcome = () => {
+  if (typeof window === 'undefined') return true;
+  try {
+    return localStorage.getItem(WELCOME_SEEN_KEY) === 'true';
+  } catch (error) {
+    console.error(`Error reading ${WELCOME_SEEN_KEY}:`, error);
+    return false;
+  }
+};
+
+const markWelcomeSeen = () => {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(WELCOME_SEEN_KEY, 'true');
+  } catch (error) {
+    console.error(`Error writing ${WELCOME_SEEN_KEY}:`, error);
+  }
+};
 
 const readFocusSoundEnabled = () => {
   if (typeof window === 'undefined') return true;
@@ -151,10 +173,12 @@ const AppShell = ({ initialCategories }) => {
   const { lang, toggleLang, t } = useLanguage();
   const [activeTab, setActiveTab] = useState(readTabFromHash);
   const [privacyMode, setPrivacyMode] = useState(false);
+  const [showWelcome, setShowWelcome] = useState(() => !hasSeenWelcome());
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
   const toastIdRef = useRef(0);
-  const { loadDemoRpg, resetRpg, logAction, removeActivityBySourceId } = useRpg();
+  const { totalXp, activities, loadDemoRpg, resetRpg, logAction, removeActivityBySourceId } =
+    useRpg();
 
   const {
     data: transactions,
@@ -820,6 +844,36 @@ const AppShell = ({ initialCategories }) => {
     showSystemToast({ kind: 'data_reset' });
   };
 
+  const handleCloseWelcome = useCallback(() => {
+    markWelcomeSeen();
+    setShowWelcome(false);
+  }, []);
+
+  const handleExploreWithDemo = () => {
+    markWelcomeSeen();
+    setShowWelcome(false);
+    const isAppEmpty =
+      totalXp === 0 &&
+      activities.length === 0 &&
+      transactions.length === 0 &&
+      accounts.length === 0 &&
+      savingsGoals.length === 0 &&
+      (healthData?.waterLogs?.length || 0) === 0 &&
+      (healthData?.sleepLogs?.length || 0) === 0 &&
+      (healthData?.activityLogs?.length || 0) === 0 &&
+      (knowledgeData?.focusSessions?.length || 0) === 0 &&
+      (knowledgeData?.learningLogs?.length || 0) === 0;
+    if (isAppEmpty) {
+      handleLoadMockData();
+    }
+  };
+
+  const handleStartFresh = () => {
+    markWelcomeSeen();
+    setShowWelcome(false);
+    handleResetData();
+  };
+
   const renderContent = () => {
     switch (activeTab) {
       case 'wealth':
@@ -994,6 +1048,15 @@ const AppShell = ({ initialCategories }) => {
             >
               {privacyMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
+            <button
+              type="button"
+              onClick={() => setShowWelcome(true)}
+              className="nb-btn p-2 bg-card text-ink hover:bg-sun shrink-0"
+              title={t('actions.aboutMirko')}
+              aria-label={t('actions.aboutMirko')}
+            >
+              <HelpCircle className="h-4 w-4" />
+            </button>
           </div>
         </div>
       </header>
@@ -1034,6 +1097,13 @@ const AppShell = ({ initialCategories }) => {
       </nav>
       {/* Global Neo-brutalist Toast (top-right, below sticky header) */}
       <CelebrationToast toast={toast} onClose={dismissToast} />
+      {/* One-time Welcome / About Mirko Modal */}
+      <WelcomeModal
+        isOpen={showWelcome}
+        onClose={handleCloseWelcome}
+        onExploreDemo={handleExploreWithDemo}
+        onStartFresh={handleStartFresh}
+      />
     </div>
   );
 };

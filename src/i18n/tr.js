@@ -20,6 +20,7 @@ const tr = {
     hideBalances: 'Bakiyeleri gizle',
     showBalances: 'Bakiyeleri göster',
     switchLang: 'Dili İngilizceye çevir',
+    aboutMirko: 'Mirko Hakkında',
     closeNotification: 'Bildirimi kapat',
     showAll: 'Tümünü Göster ({count})',
     showLess: 'Daha Az Göster',
@@ -912,6 +913,30 @@ const tr = {
     savingsMinTitle: '+{amount} Eklendi',
     savingsMinSubtitle: '+30 Finans XP için en az {min} katkı gerekli.',
     savingsMinCompletedSubtitle: '{name} tamamlandı! (+30 XP için en az {min} katkı gerekli.)',
+  },
+  welcome: {
+    badge: "MİRKO'YA HOŞ GELDİN",
+    title: 'Merhaba, ben Mirko!',
+    description:
+      'Finans, Sağlık ve Bilgi alışkanlıklarını tek yerde takip ederek birlikte seviye atlayacağımız günlük büyüme günlüğün. Tüm verilerin yalnızca tarayıcında saklanır; hesap gerekmez.',
+    mascotAlt: 'Mirko neşeyle el sallayarak seni karşılıyor',
+    closeAria: 'Karşılama penceresini kapat',
+    pillars: {
+      wealth: {
+        title: 'Finans',
+        description: 'Bütçe, hesaplar ve birikim',
+      },
+      health: {
+        title: 'Sağlık',
+        description: 'Su, uyku ve günlük hareket',
+      },
+      knowledge: {
+        title: 'Bilgi',
+        description: 'Odak zamanlayıcı ve öğrenme',
+      },
+    },
+    exploreDemo: 'Demo ile Keşfet',
+    startFresh: 'Sıfırdan Başla',
   },
 };
 

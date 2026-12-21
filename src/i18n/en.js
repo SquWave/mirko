@@ -20,6 +20,7 @@ const en = {
     hideBalances: 'Hide balances',
     showBalances: 'Show balances',
     switchLang: 'Switch language to Turkish',
+    aboutMirko: 'About Mirko',
     closeNotification: 'Close notification',
     showAll: 'Show All ({count})',
     showLess: 'Show Less',
@@ -912,6 +913,30 @@ const en = {
     savingsMinTitle: '+{amount} Added',
     savingsMinSubtitle: 'Contribute at least {min} to earn +30 Wealth XP.',
     savingsMinCompletedSubtitle: '{name} complete! (At least {min} needed for +30 XP.)',
+  },
+  welcome: {
+    badge: 'WELCOME TO MIRKO',
+    title: "Hi, I'm Mirko!",
+    description:
+      'Your daily personal growth journal where we level up together by tracking Wealth, Health, and Knowledge habits in one place. Everything stays locally in your browser with no sign-up required.',
+    mascotAlt: 'Mirko smiling and waving hello',
+    closeAria: 'Close welcome dialog',
+    pillars: {
+      wealth: {
+        title: 'Wealth',
+        description: 'Budget, accounts & savings',
+      },
+      health: {
+        title: 'Health',
+        description: 'Water, sleep & movement',
+      },
+      knowledge: {
+        title: 'Knowledge',
+        description: 'Focus timer & learning log',
+      },
+    },
+    exploreDemo: 'Explore with Demo',
+    startFresh: 'Start Fresh',
   },
 };
 
