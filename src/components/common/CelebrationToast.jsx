@@ -6,6 +6,7 @@ import { formatLevelDative } from '../../rpg/rpgConfig';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { resolveActivityDisplay } from '../../i18n/formatters';
 import { formatCurrency } from '../../utils/formatters';
+import { MEDIA } from '../../data/media';
 
 const CATEGORY_ICON_MAP = {
   wealth: Wallet,
@@ -61,6 +62,15 @@ const resolveToastContent = (toast, lang, locale, t) => {
         isLevelUp: false,
         variant: 'card',
         category: 'health',
+      };
+    case 'secret_mirko':
+      return {
+        title: t('toasts.secretMirkoTitle'),
+        subtitle: t('toasts.secretMirkoBody'),
+        badges: [],
+        isLevelUp: true,
+        variant: 'sun',
+        image: MEDIA.mascot.wave,
       };
     case 'savings_min': {
       const resolvedAmount =
@@ -176,8 +186,17 @@ const CelebrationToast = ({ toast, onClose }) => {
           content.isLevelUp ? 'bg-sun' : content.variant === 'card' ? 'bg-card' : 'bg-lime'
         }`}
       >
-        <div className="w-10 h-10 rounded-xl bg-card border-2 border-ink shadow-brutal-sm flex items-center justify-center shrink-0">
-          <Icon className="w-5 h-5 text-ink" />
+        <div className="w-10 h-10 rounded-xl bg-card border-2 border-ink shadow-brutal-sm flex items-center justify-center shrink-0 overflow-hidden p-0.5">
+          {content.image ? (
+            <img
+              src={content.image}
+              alt={t('welcome.mascotAlt')}
+              className="w-full h-full object-contain select-none"
+              draggable={false}
+            />
+          ) : (
+            <Icon className="w-5 h-5 text-ink" />
+          )}
         </div>
 
         <div className="min-w-0 flex-1 space-y-0.5">

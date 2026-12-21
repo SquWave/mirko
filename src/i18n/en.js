@@ -70,6 +70,8 @@ const en = {
       personality1: 'Small daily steps add up to big progress.',
       personality2: 'Wealth, health, and knowledge — easier together.',
       personality3: "Whenever you're ready, we can kick off with a quick action.",
+      tickle: 'Okay okay, that tickles! Found a secret Mirko fan.',
+      lateNight: "It's late — don't forget some water and a good rest!",
     },
   },
   hub: {
@@ -926,6 +928,8 @@ const en = {
     savingsMinTitle: '+{amount} Added',
     savingsMinSubtitle: 'Contribute at least {min} to earn +30 Wealth XP.',
     savingsMinCompletedSubtitle: '{name} complete! (At least {min} needed for +30 XP.)',
+    secretMirkoTitle: 'Did you whisper my name?',
+    secretMirkoBody: 'Mirko was built by Muhammed Eymen Ertorun for MISY2213.',
   },
   welcome: {
     badge: 'WELCOME TO MIRKO',

@@ -47,8 +47,8 @@ import { hasSeededRpgStore } from './rpg/rpgStorage';
 import { LanguageProvider, useLanguage } from './i18n/LanguageContext';
 import { MEDIA } from './data/media';
 import { formatCurrency } from './utils/formatters';
-import { fireCelebrationConfetti } from './utils/celebration';
-import { unlockFocusChimeAudio, playFocusChime } from './utils/sound';
+import { fireCelebrationConfetti, fireEasterEggConfetti } from './utils/celebration';
+import { unlockFocusChimeAudio, playFocusChime, playEasterEggChime } from './utils/sound';
 import CelebrationToast from './components/common/CelebrationToast';
 import WelcomeModal from './components/common/WelcomeModal';
 
@@ -804,6 +804,38 @@ const AppShell = ({ initialCategories }) => {
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
+
+  // Secret Easter Egg #2: typing "mirko" outside form inputs triggers a signature toast (0 XP)
+  useEffect(() => {
+    let buffer = '';
+    const onKeyDown = (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable ||
+          (typeof target.closest === 'function' &&
+            target.closest('input, textarea, select, [contenteditable="true"]')))
+      ) {
+        return;
+      }
+      if (typeof event.key !== 'string' || event.key.length !== 1) return;
+
+      buffer = (buffer + event.key.toLowerCase()).slice(-5);
+      if (buffer === 'mirko') {
+        buffer = '';
+        fireEasterEggConfetti();
+        playEasterEggChime();
+        showSystemToast({ kind: 'secret_mirko' }, 5000);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showSystemToast]);
 
   const handleLoadMockData = () => {
     const { accounts: demoAccounts, transactions: demoTransactions } = createMockData();

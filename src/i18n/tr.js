@@ -70,6 +70,8 @@ const tr = {
       personality1: 'Küçük günlük adımlar zamanla büyük fark yaratır.',
       personality2: 'Bütçe, sağlık ve bilgi — üçü bir arada çok daha kolay.',
       personality3: 'Hazır olduğunda hızlı aksiyonlardan biriyle başlayabiliriz.',
+      tickle: 'Tamam tamam, gıdıklandım! Gizli bir Mirko hayranı buldum.',
+      lateNight: 'Saat geç oldu, su içip biraz dinlenmeyi unutma!',
     },
   },
   hub: {
@@ -926,6 +928,8 @@ const tr = {
     savingsMinTitle: '+{amount} Eklendi',
     savingsMinSubtitle: '+30 Finans XP için en az {min} katkı gerekli.',
     savingsMinCompletedSubtitle: '{name} tamamlandı! (+30 XP için en az {min} katkı gerekli.)',
+    secretMirkoTitle: 'Adımı mı fısıldadın?',
+    secretMirkoBody: 'Mirko, MISY2213 için Muhammed Eymen Ertorun tarafından yapıldı.',
   },
   welcome: {
     badge: "MİRKO'YA HOŞ GELDİN",

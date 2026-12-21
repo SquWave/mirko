@@ -17,6 +17,8 @@ import { RPG_STAT_KEYS, RPG_STAT_META, formatLevelDative } from '../../rpg/rpgCo
 import { useRpg } from '../../rpg/RpgContext';
 import { getRpgIcon } from '../../rpg/badgeIcons';
 import { prefersReducedMotion } from '../../utils/motion';
+import { fireEasterEggConfetti } from '../../utils/celebration';
+import { playEasterEggChime } from '../../utils/sound';
 import { useLanguage } from '../../i18n/LanguageContext';
 import {
   formatPercentLocalized,
@@ -64,6 +66,7 @@ const HubView = ({
   const poseTimerRef = useRef(null);
   const chatterTimerRef = useRef(null);
   const chatterIndexRef = useRef(-1);
+  const clickTimestampsRef = useRef([]);
   const xpTimerRef = useRef(null);
   const overallBarRef = useRef(null);
   const statBarRefs = useRef({});
@@ -213,6 +216,11 @@ const HubView = ({
   const chatterPool = useMemo(() => {
     const pool = [];
 
+    const localHour = new Date().getHours();
+    if (localHour >= 0 && localHour <= 4) {
+      pool.push({ kind: 'lateNight' });
+    }
+
     if (levelProgress.xpRemaining > 0) {
       pool.push({
         kind: 'nextLevel',
@@ -272,6 +280,36 @@ const HubView = ({
   const handleMirkoTap = useCallback(() => {
     // Do not override an active XP / celebration pose reaction
     if (activeReactionSafe) return;
+
+    const now = Date.now();
+    const recentClicks = clickTimestampsRef.current.filter((ts) => now - ts <= 4000);
+    recentClicks.push(now);
+    clickTimestampsRef.current = recentClicks;
+
+    // Secret Easter Egg #1: 7 quick clicks within 4 seconds tickles Mirko (0 XP)
+    if (recentClicks.length >= 7) {
+      clickTimestampsRef.current = [];
+      clearTimeout(poseTimerRef.current);
+      clearTimeout(chatterTimerRef.current);
+      clearTimeout(xpTimerRef.current);
+
+      setChatter(null);
+      setFloatingXp(null);
+      setActiveReaction({
+        pose: 'levelup',
+        reaction: { kind: 'tickle' },
+      });
+      setReactionKey((prev) => prev + 1);
+
+      fireEasterEggConfetti();
+      playEasterEggChime();
+
+      poseTimerRef.current = setTimeout(() => {
+        setActiveReaction(null);
+      }, 2500);
+      return;
+    }
+
     if (chatterPool.length === 0) return;
 
     const nextIndex = (chatterIndexRef.current + 1) % chatterPool.length;
@@ -300,6 +338,9 @@ const HubView = ({
       }
       if (r.kind === 'water_goal_done') {
         return t('mirko.messages.healthGoalDone', { goal: waterGoalMl.toLocaleString(locale) });
+      }
+      if (r.kind === 'tickle') {
+        return t('mirko.chatter.tickle');
       }
       return t(`mirko.messages.${r.category}`);
     }

@@ -18,3 +18,21 @@ export const fireCelebrationConfetti = () => {
     console.error('Confetti error:', error);
   }
 };
+
+/**
+ * Fire a playful confetti burst in Mirko's 3 accent colors for Easter eggs.
+ */
+export const fireEasterEggConfetti = () => {
+  if (prefersReducedMotion()) return;
+  try {
+    confetti({
+      particleCount: 65,
+      spread: 70,
+      origin: { y: 0.6 },
+      colors: ['#B8F36B', '#FF8B70', '#FFD65A'],
+      disableForReducedMotion: true,
+    });
+  } catch (error) {
+    console.error('Confetti error:', error);
+  }
+};
