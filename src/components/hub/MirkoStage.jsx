@@ -1,46 +1,15 @@
 import React, { useEffect, useRef } from 'react';
 import gsap from 'gsap';
-import { Sparkles, Wallet, HeartPulse, BookOpen, Moon, Trophy } from 'lucide-react';
 import { MEDIA } from '../../data/media';
 import { prefersReducedMotion } from '../../utils/motion';
 
-const POSE_META = {
-  idle: {
-    label: 'Hazır',
-    badgeClass: 'bg-cream',
-    icon: Sparkles,
-    alt: 'Mirko hazır ve enerjik duruyor',
-  },
-  wealth: {
-    label: 'Finans Modu',
-    badgeClass: 'bg-lime',
-    icon: Wallet,
-    alt: 'Mirko finans başarısını kutluyor',
-  },
-  health: {
-    label: 'Sağlık Modu',
-    badgeClass: 'bg-coral',
-    icon: HeartPulse,
-    alt: 'Mirko spor ve sağlık modunda',
-  },
-  knowledge: {
-    label: 'Bilgi Modu',
-    badgeClass: 'bg-sun',
-    icon: BookOpen,
-    alt: 'Mirko gözlükleri ve kitabıyla çalışıyor',
-  },
-  levelup: {
-    label: 'Kutlama!',
-    badgeClass: 'bg-sun',
-    icon: Trophy,
-    alt: 'Mirko seviye atladığı için zıplayarak kutluyor',
-  },
-  tired: {
-    label: 'Dinlenme Modu',
-    badgeClass: 'bg-cream',
-    icon: Moon,
-    alt: 'Mirko bugün henüz hareket olmadığı için uykulu görünüyor',
-  },
+const POSE_ALT = {
+  idle: 'Mirko hazır ve enerjik duruyor',
+  wealth: 'Mirko finans başarısını kutluyor',
+  health: 'Mirko spor ve sağlık modunda',
+  knowledge: 'Mirko gözlükleri ve kitabıyla çalışıyor',
+  levelup: 'Mirko seviye atladığı için zıplayarak kutluyor',
+  tired: 'Mirko bugün henüz hareket olmadığı için uykulu görünüyor',
 };
 
 const FLOATING_XP_COLORS = {
@@ -55,14 +24,12 @@ const MirkoStage = ({
   message,
   floatingXp = null,
   reactionKey = 0,
-  level = 1,
 }) => {
   const imageRef = useRef(null);
   const xpRef = useRef(null);
   const stageRef = useRef(null);
 
-  const meta = POSE_META[pose] || POSE_META.idle;
-  const StatusIcon = meta.icon;
+  const imageAlt = POSE_ALT[pose] || POSE_ALT.idle;
   const imageSrc = MEDIA.mascot[pose] || MEDIA.mascot.idle;
 
   // Trigger snappy GSAP bounce or celebratory jump when pose/reaction changes
@@ -152,28 +119,15 @@ const MirkoStage = ({
   return (
     <div
       ref={stageRef}
-      className="nb-card bg-card p-4 sm:p-5 flex flex-col justify-between gap-4 h-full"
+      className="nb-card bg-card p-3.5 flex flex-col gap-2 h-full"
     >
-      {/* Stage Top Pill Row */}
-      <div className="flex items-center justify-between gap-2">
-        <span
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border-2 border-ink shadow-brutal-sm text-xs font-bold text-ink ${meta.badgeClass}`}
-        >
-          <StatusIcon className="w-3.5 h-3.5 shrink-0" />
-          <span>{meta.label}</span>
-        </span>
-        <span className="font-display text-xs font-bold px-2.5 py-1 rounded-xl bg-cream border-2 border-ink text-ink">
-          Sv. {level}
-        </span>
-      </div>
-
       {/* Mascot Canvas (strictly #FFFDF7 card surface for warm fur contrast; overflow-visible prevents +XP clipping) */}
-      <div className="relative flex items-center justify-center min-h-[216px] sm:min-h-[240px] rounded-2xl bg-card border-2 border-dashed border-ink/20 px-4 pt-6 pb-2 overflow-visible">
+      <div className="relative flex-1 flex items-center justify-center min-h-[156px] sm:min-h-[168px] rounded-2xl bg-card border-2 border-dashed border-ink/20 px-3 pt-2 pb-1 overflow-visible">
         {floatingXp && (
           <div
             ref={xpRef}
             key={floatingXp.id}
-            className={`absolute top-2 right-3 sm:right-5 z-20 px-3 py-1 rounded-xl border-2 border-ink shadow-brutal-sm font-display text-sm sm:text-base font-bold text-ink pointer-events-none whitespace-nowrap ${
+            className={`absolute top-1.5 right-3 z-20 px-2.5 py-1 rounded-lg border-2 border-ink shadow-brutal-sm font-display text-sm font-bold tracking-[-0.02em] tabular-nums text-ink pointer-events-none whitespace-nowrap ${
               FLOATING_XP_COLORS[floatingXp.category] || 'bg-lime'
             }`}
           >
@@ -184,17 +138,23 @@ const MirkoStage = ({
         <img
           ref={imageRef}
           src={imageSrc}
-          alt={meta.alt}
-          className="w-40 h-44 sm:w-44 sm:h-48 object-contain select-none pointer-events-none"
+          alt={imageAlt}
+          className="h-40 sm:h-44 w-auto max-w-full object-contain select-none pointer-events-none"
           draggable={false}
         />
       </div>
 
-      {/* Mascot Speech / Status Line */}
-      <div className="nb-card-sm bg-cream px-3.5 py-2.5">
-        <p className="text-xs sm:text-sm font-semibold text-ink leading-snug">
-          {message}
-        </p>
+      {/* Mascot Speech Bubble with upward-pointing neo-brutalist tail */}
+      <div className="relative mt-1.5">
+        <div
+          aria-hidden="true"
+          className="absolute -top-[7px] left-1/2 -translate-x-1/2 w-3.5 h-3.5 rotate-45 bg-cream border-l-2 border-t-2 border-ink z-10"
+        />
+        <div className="nb-card-sm relative bg-cream px-3.5 py-2">
+          <p className="text-xs sm:text-sm font-semibold text-ink leading-snug text-center">
+            {message}
+          </p>
+        </div>
       </div>
     </div>
   );

@@ -7,8 +7,7 @@ import {
   Dumbbell,
   Timer,
   Wallet,
-  Sparkles,
-  ArrowRight,
+  Zap,
   Clock,
   ChevronDown,
   ChevronUp,
@@ -39,7 +38,7 @@ const QUICK_ACTIONS = [
     description: 'Hızlı egzersiz (20 dk)',
     xp: 30,
     icon: Dumbbell,
-    bgClass: 'bg-coral/70',
+    bgClass: 'bg-coral',
   },
   {
     id: 'quick_focus',
@@ -245,30 +244,22 @@ const HubView = ({
       ? `Son ${visibleActivities.length} / ${activities.length} kayıt`
       : `${activities.length} kayıt`;
 
+  const todayLabel = new Intl.DateTimeFormat('tr-TR', {
+    day: 'numeric',
+    month: 'long',
+    weekday: 'long',
+  }).format(new Date());
+
   return (
     <div className="space-y-6 pb-8">
       {/* Page Title */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <span className="inline-block text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-lg bg-sun border-2 border-ink mb-1.5">
-            Günlük Merkez
-          </span>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink">
-            Bugün
-          </h1>
-          <p className="text-sm text-ink/70 font-medium mt-0.5">
-            Mirko’nun canlı seviye, seri ve gelişim günlüğü.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('wealth')}
-          className="nb-btn inline-flex items-center justify-center gap-2 px-4 py-2 bg-card hover:bg-lime text-sm text-ink self-start sm:self-auto"
-        >
-          <span>Finansa Git</span>
-          <ArrowRight className="w-4 h-4" />
-        </button>
+      <div>
+        <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-[-0.03em] leading-tight text-ink">
+          {todayLabel}
+        </h1>
+        <p className="text-sm text-ink/70 font-medium mt-1.5">
+          Mirko’nun canlı seviye, seri ve gelişim günlüğü.
+        </p>
       </div>
 
       {/* Hero Row: Dedicated #FFFDF7 Mirko Mascot Stage + Level / Streak / Badges */}
@@ -279,32 +270,33 @@ const HubView = ({
             message={getMascotMessage()}
             floatingXp={floatingXpSafe}
             reactionKey={reactionKey}
-            level={levelProgress.level}
           />
         </div>
 
-        <div className="lg:col-span-7 flex flex-col gap-4 justify-between">
-          {/* Overall Level Card */}
-          <div className="nb-card p-5 bg-sun flex-1 flex flex-col justify-between gap-4">
+        <div className="lg:col-span-7 flex flex-col gap-4">
+          {/* Overall Level Card (tight vertical grouping — zero dead middle space) */}
+          <div className="nb-card p-5 bg-sun flex flex-col gap-4">
             <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-ink/75 mb-1">
+              <div className="min-w-0">
+                <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-ink/75 mb-1">
                   Genel Seviye
                 </div>
-                <div className="font-display text-3xl sm:text-4xl font-bold text-ink tracking-tight">
+                <div className="font-display text-4xl sm:text-[2.75rem] font-bold tracking-[-0.03em] leading-none text-ink tabular-nums">
                   Seviye {levelProgress.level}
                 </div>
               </div>
-              <div className="nb-card-sm px-3 py-1.5 bg-card text-right shrink-0">
-                <div className="text-[11px] font-bold uppercase text-ink/60">Toplam XP</div>
-                <div className="font-display text-lg font-bold text-ink">
+              <div className="nb-card-sm px-3.5 py-2 bg-card text-right shrink-0">
+                <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-ink/60">
+                  Toplam XP
+                </div>
+                <div className="font-display text-xl sm:text-2xl font-bold tracking-[-0.03em] leading-tight text-ink tabular-nums">
                   {totalXp.toLocaleString('tr-TR')}
                 </div>
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-1 text-xs font-bold text-ink">
+              <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold tracking-[0.06em] uppercase text-ink tabular-nums">
                 <span>
                   {levelProgress.currentLevelXp} / {levelProgress.xpForNextLevel} XP
                 </span>
@@ -322,17 +314,17 @@ const HubView = ({
             </div>
           </div>
 
-          {/* Streak & Badges Cards (stacked on narrow phones so text never truncates prematurely) */}
+          {/* Streak & Badges Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="nb-card p-4 bg-coral flex items-center justify-between gap-3">
+            <div className="nb-card p-4 sm:p-5 bg-coral flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-ink/80">
+                <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-ink/80">
                   Günlük Seri
                 </div>
-                <div className="font-display text-2xl sm:text-3xl font-bold text-ink">
+                <div className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.03em] leading-tight text-ink tabular-nums mt-0.5">
                   {streak.current} gün
                 </div>
-                <div className="text-xs font-semibold text-ink/85">
+                <div className="text-xs font-semibold text-ink/85 tabular-nums mt-0.5">
                   En iyi: {streak.best} gün
                 </div>
               </div>
@@ -344,13 +336,13 @@ const HubView = ({
             <button
               type="button"
               onClick={() => onNavigate('profile')}
-              className="nb-card p-4 bg-card hover:bg-cream text-left flex items-center justify-between gap-3 transition-colors"
+              className="nb-card p-4 sm:p-5 bg-card hover:bg-cream text-left flex items-center justify-between gap-3 transition-colors"
             >
               <div className="min-w-0 flex-1">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-ink/65">
+                <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-ink/65">
                   Rozetler
                 </div>
-                <div className="font-display text-2xl font-bold text-ink">
+                <div className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.03em] leading-tight text-ink tabular-nums mt-0.5">
                   {unlockedCount} / {totalBadgeCount}
                 </div>
                 {nextBadge && (
@@ -371,15 +363,17 @@ const HubView = ({
       <div className="nb-card p-4 sm:p-5 space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-ink" />
-            <h2 className="font-display text-lg font-bold text-ink">Hızlı Aksiyonlar</h2>
+            <Zap className="w-4 h-4 text-ink shrink-0" />
+            <h2 className="font-display text-lg font-bold tracking-[-0.02em] text-ink">
+              Hızlı Aksiyonlar
+            </h2>
           </div>
           <span className="text-xs font-medium text-ink/65">
             Tek dokunuşla Mirko’yu harekete geçir ve XP kazan.
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
           {QUICK_ACTIONS.map((action) => {
             const Icon = action.icon;
             return (
@@ -387,13 +381,17 @@ const HubView = ({
                 key={action.id}
                 type="button"
                 onClick={() => handleQuickAction(action)}
-                className={`nb-btn px-3.5 py-3 ${action.bgClass} hover:opacity-90 flex items-center justify-between gap-2 text-ink`}
+                className="nb-btn px-2.5 py-2.5 bg-card hover:bg-cream/60 hover:-translate-y-0.5 flex items-center justify-between gap-1.5 text-ink transition-all min-w-0"
               >
-                <span className="inline-flex items-center gap-2 text-sm font-bold min-w-0">
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{action.label}</span>
+                <span className="inline-flex items-center gap-2 text-[13px] font-bold min-w-0">
+                  <span
+                    className={`w-7 h-7 rounded-lg border-2 border-ink flex items-center justify-center shrink-0 ${action.bgClass}`}
+                  >
+                    <Icon className="w-3.5 h-3.5 text-ink" />
+                  </span>
+                  <span className="whitespace-nowrap">{action.label}</span>
                 </span>
-                <span className="px-2 py-0.5 rounded-lg bg-card border-2 border-ink text-[11px] font-bold shrink-0">
+                <span className="px-1.5 py-0.5 rounded-md bg-cream/75 border border-ink/25 text-[10px] font-bold tracking-[0.04em] uppercase tabular-nums text-ink/70 shrink-0 whitespace-nowrap">
                   +{action.xp} XP
                 </span>
               </button>
@@ -423,13 +421,15 @@ const HubView = ({
                     <Icon className="w-4 h-4 text-ink" />
                   </div>
                   <div>
-                    <div className="font-display text-base font-bold text-ink">{meta.label}</div>
-                    <div className="text-[11px] font-semibold text-ink/65">
+                    <div className="font-display text-base font-bold tracking-[-0.02em] text-ink">
+                      {meta.label}
+                    </div>
+                    <div className="text-[11px] font-bold tracking-[0.06em] uppercase text-ink/60 tabular-nums">
                       Seviye {progress.level}
                     </div>
                   </div>
                 </div>
-                <span className="font-display text-sm font-bold text-ink">
+                <span className="font-display text-base font-bold tracking-[-0.02em] text-ink tabular-nums">
                   {progress.xp} XP
                 </span>
               </div>
@@ -444,7 +444,7 @@ const HubView = ({
                     style={{ width: `${progress.progressPercent}%` }}
                   />
                 </div>
-                <div className="flex justify-between text-[11px] font-semibold text-ink/65">
+                <div className="flex justify-between text-[11px] font-bold tracking-[0.06em] uppercase text-ink/65 tabular-nums">
                   <span>
                     {progress.currentLevelXp} / {progress.xpForNextLevel} XP
                   </span>
@@ -459,8 +459,10 @@ const HubView = ({
       {/* Recent Activity Feed */}
       <div className="nb-card p-4 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-lg font-bold text-ink">Son Aktiviteler</h2>
-          <span className="text-xs font-bold px-2.5 py-0.5 rounded-lg bg-cream border-2 border-ink text-ink">
+          <h2 className="font-display text-lg font-bold tracking-[-0.02em] text-ink">
+            Son Aktiviteler
+          </h2>
+          <span className="text-[11px] font-bold tracking-[0.06em] uppercase tabular-nums px-2.5 py-0.5 rounded-lg bg-cream border-2 border-ink text-ink">
             {activityCountLabel}
           </span>
         </div>
@@ -511,7 +513,7 @@ const HubView = ({
                         </div>
                       </div>
                     </div>
-                    <span className="font-display text-xs font-bold px-2.5 py-1 rounded-lg bg-lime/60 border-2 border-ink text-ink shrink-0">
+                    <span className="font-display text-[11px] font-bold tracking-[0.06em] uppercase tabular-nums px-2.5 py-1 rounded-lg bg-lime/60 border-2 border-ink text-ink shrink-0">
                       +{activity.xp} XP
                     </span>
                   </li>
