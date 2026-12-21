@@ -1,28 +1,17 @@
 import React, { useState } from 'react';
 import { Calendar, History } from 'lucide-react';
+import { useLanguage } from '../../i18n/LanguageContext';
 
-const CALENDAR_FILTERS = [
-  { id: 'today', label: 'Bugün' },
-  { id: 'week', label: 'Bu Hafta' },
-  { id: 'month', label: 'Bu Ay' },
-  { id: 'year', label: 'Bu Yıl' },
-  { id: 'custom', label: 'Özel' },
-];
-
-const ROLLING_FILTERS = [
-  { id: '7days', label: '7 Gün' },
-  { id: '30days', label: '30 Gün' },
-  { id: '3months', label: '3 Ay' },
-  { id: '6months', label: '6 Ay' },
-  { id: '1year', label: '1 Yıl' },
-];
+const CALENDAR_FILTER_IDS = ['today', 'week', 'month', 'year', 'custom'];
+const ROLLING_FILTER_IDS = ['7days', '30days', '3months', '6months', '1year'];
 
 const DateFilter = ({ filter, onFilterChange }) => {
+  const { t } = useLanguage();
   const [activeGroup, setActiveGroup] = useState(() =>
-    ROLLING_FILTERS.some((f) => f.id === filter) ? 'rolling' : 'calendar'
+    ROLLING_FILTER_IDS.includes(filter) ? 'rolling' : 'calendar'
   );
 
-  const currentFilters = activeGroup === 'calendar' ? CALENDAR_FILTERS : ROLLING_FILTERS;
+  const currentFilterIds = activeGroup === 'calendar' ? CALENDAR_FILTER_IDS : ROLLING_FILTER_IDS;
 
   return (
     <div className="nb-card p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -38,7 +27,7 @@ const DateFilter = ({ filter, onFilterChange }) => {
           }`}
         >
           <Calendar className="w-3.5 h-3.5" />
-          <span>Takvim</span>
+          <span>{t('wealth.analytics.calendarGroup')}</span>
         </button>
         <button
           type="button"
@@ -50,24 +39,24 @@ const DateFilter = ({ filter, onFilterChange }) => {
           }`}
         >
           <History className="w-3.5 h-3.5" />
-          <span>Geçmiş</span>
+          <span>{t('wealth.analytics.rollingGroup')}</span>
         </button>
       </div>
 
       {/* Filter Pills */}
       <div className="flex flex-wrap gap-2">
-        {currentFilters.map((f) => (
+        {currentFilterIds.map((id) => (
           <button
-            key={f.id}
+            key={id}
             type="button"
-            onClick={() => onFilterChange(f.id)}
+            onClick={() => onFilterChange(id)}
             className={`px-3.5 py-1.5 rounded-xl border-2 border-ink text-xs font-bold whitespace-nowrap transition-all ${
-              filter === f.id
+              filter === id
                 ? 'bg-lime text-ink shadow-brutal-sm'
                 : 'bg-cream text-ink/75 hover:bg-card hover:text-ink'
             }`}
           >
-            {f.label}
+            {t(`wealth.analytics.filters.${id}`)}
           </button>
         ))}
       </div>

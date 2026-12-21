@@ -3,17 +3,24 @@
  */
 
 /**
- * Format a number as Turkish Lira currency
+ * Format a number with the Turkish Lira symbol (₺) consistently in both TR and EN locales.
  * @param {number} value - The value to format
- * @param {boolean} privacyMode - If true, hides the value
- * @returns {string} Formatted currency string (e.g., "₺1.234,56")
+ * @param {boolean} [privacyMode=false] - If true, hides the value
+ * @param {string} [locale='tr-TR'] - Active locale ('tr-TR' or 'en-US')
+ * @param {Intl.NumberFormatOptions} [options={}] - Optional fraction digit overrides
+ * @returns {string} Formatted currency string (e.g., "₺1.234,56" or "₺1,234.56")
  */
-export const formatCurrency = (value, privacyMode = false) => {
+export const formatCurrency = (value, privacyMode = false, locale = 'tr-TR', options = {}) => {
     if (privacyMode) return '₺***';
-    return new Intl.NumberFormat('tr-TR', {
-        style: 'currency',
-        currency: 'TRY'
-    }).format(value);
+    const numeric = Number(value) || 0;
+    const isNegative = numeric < 0;
+    const absValue = Math.abs(numeric);
+    const formatted = new Intl.NumberFormat(locale, {
+        minimumFractionDigits: options.maximumFractionDigits === 0 ? 0 : 2,
+        maximumFractionDigits: 2,
+        ...options,
+    }).format(absValue);
+    return isNegative ? `-₺${formatted}` : `₺${formatted}`;
 };
 
 /**

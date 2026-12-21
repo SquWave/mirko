@@ -23,6 +23,7 @@ export const createDemoSavingsGoals = () => {
   return [
     {
       id: 'goal_emergency',
+      demoKey: 'goal_emergency',
       name: 'Acil Durum Yastığı',
       targetAmount: 6000,
       currentAmount: 2450,
@@ -32,6 +33,7 @@ export const createDemoSavingsGoals = () => {
     },
     {
       id: 'goal_summer_trip',
+      demoKey: 'goal_summer_trip',
       name: 'Yaz Seyahati',
       targetAmount: 4500,
       currentAmount: 1350,
@@ -41,6 +43,7 @@ export const createDemoSavingsGoals = () => {
     },
     {
       id: 'goal_headphones',
+      demoKey: 'goal_headphones',
       name: 'Yeni Kulaklık / Ekipman',
       targetAmount: 3200,
       currentAmount: 1920,

@@ -2,6 +2,8 @@ import React, { useState, useMemo } from 'react';
 import { Wallet, Building2, CreditCard, LayoutGrid, Plus } from 'lucide-react';
 import { formatCurrency } from '../utils/formatters';
 import { computeAccountBalances } from '../utils/accountUtils';
+import { useLanguage } from '../i18n/LanguageContext';
+import { resolveAccountName } from '../i18n/formatters';
 import WidgetSelector from './dashboard/WidgetSelector';
 
 import BalanceTrendWidget from './dashboard/widgets/BalanceTrendWidget';
@@ -20,11 +22,12 @@ const Dashboard = ({
   onToggleWidget,
   onReorderWidgets,
 }) => {
+  const { locale, t } = useLanguage();
   const [showWidgetSelector, setShowWidgetSelector] = useState(false);
 
   const displayValue = (value, prefix = '') => {
     if (privacyMode) return `${prefix}₺***`;
-    return `${prefix}${formatCurrency(value)}`;
+    return `${prefix}${formatCurrency(value, false, locale)}`;
   };
 
   const accountBalances = useMemo(
@@ -47,9 +50,9 @@ const Dashboard = ({
   };
 
   const getAccountTypeLabel = (type) => {
-    if (type === 'bank') return 'Banka';
-    if (type === 'credit_card') return 'Kalan Limit';
-    return 'Nakit';
+    if (type === 'bank') return t('wealth.overview.accountTypes.bank');
+    if (type === 'credit_card') return t('wealth.overview.accountTypes.credit_card');
+    return t('wealth.overview.accountTypes.cash');
   };
 
   const renderWidget = (widgetId) => {
@@ -113,10 +116,10 @@ const Dashboard = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <span className="inline-block text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-lg bg-sun border-2 border-ink mb-1.5">
-            Genel Bakış
+            {t('wealth.overview.pill')}
           </span>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink">
-            Bütçe Günlüğü
+            {t('wealth.overview.heading')}
           </h1>
         </div>
         <button
@@ -125,7 +128,7 @@ const Dashboard = ({
           className="nb-btn inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-card hover:bg-sun text-sm text-ink self-start sm:self-auto"
         >
           <LayoutGrid className="w-4 h-4" />
-          <span>Widget Ekle / Düzenle</span>
+          <span>{t('wealth.overview.manageWidgets')}</span>
         </button>
       </div>
 
@@ -133,9 +136,9 @@ const Dashboard = ({
       <div className="nb-card p-5 sm:p-6 bg-lime">
         <div>
           <div className="text-xs font-bold uppercase tracking-wider text-ink/75 mb-1">
-            Toplam Nakit &amp; Banka Bakiyesi
+            {t('wealth.overview.totalBalanceLabel')}
           </div>
-          <div className="font-display text-3xl sm:text-4xl font-bold text-ink tracking-tight">
+          <div className="font-display text-3xl sm:text-4xl font-bold text-ink tracking-tight tabular-nums">
             {displayValue(totalCash)}
           </div>
         </div>
@@ -159,14 +162,14 @@ const Dashboard = ({
                     </div>
                     <div className="min-w-0">
                       <div className="font-display text-sm font-bold text-ink truncate">
-                        {acc.name}
+                        {resolveAccountName(acc, t)}
                       </div>
                       <div className="text-[11px] font-semibold text-ink/65">
                         {getAccountTypeLabel(acc.type)}
                       </div>
                     </div>
                   </div>
-                  <div className="font-display text-sm font-bold text-ink shrink-0">
+                  <div className="font-display text-sm font-bold text-ink shrink-0 tabular-nums">
                     {displayValue(balance)}
                   </div>
                 </div>
@@ -183,10 +186,10 @@ const Dashboard = ({
             <Plus className="w-6 h-6 text-ink" />
           </div>
           <h2 className="font-display text-lg font-bold text-ink">
-            Özet Panonu Oluştur
+            {t('wealth.overview.emptyTitle')}
           </h2>
           <p className="text-sm text-ink/75 max-w-md mx-auto">
-            Nakit akışı, bakiye eğilimi, harcama dağılımı veya hızlı işlem kartlarını eklemek için widget yöneticisini açabilir ya da üst menüden demo verilerini yükleyebilirsin.
+            {t('wealth.overview.emptyDescription')}
           </p>
           <button
             type="button"
@@ -194,7 +197,7 @@ const Dashboard = ({
             className="nb-btn inline-flex items-center gap-2 px-4 py-2 bg-lime text-sm text-ink"
           >
             <LayoutGrid className="w-4 h-4" />
-            <span>Widget Seç</span>
+            <span>{t('wealth.overview.selectWidgets')}</span>
           </button>
         </div>
       ) : (

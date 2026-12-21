@@ -1,8 +1,12 @@
 import React, { useState, useMemo } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatters';
+import { getCategoryName, getSubcategoryName } from '../../data/defaultCategories';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { resolveTransactionDescription } from '../../i18n/formatters';
 
 const DetailedReport = ({ transactions = [], categories = [], privacyMode = false }) => {
+  const { lang, locale, t } = useLanguage();
   const [expandedCategory, setExpandedCategory] = useState(null);
   const [expandedSubcategory, setExpandedSubcategory] = useState(null);
   const [reportType, setReportType] = useState('expense');
@@ -76,7 +80,9 @@ const DetailedReport = ({ transactions = [], categories = [], privacyMode = fals
   return (
     <div className="nb-card overflow-hidden">
       <div className="p-4 border-b-2 border-ink bg-cream flex items-center justify-between gap-2">
-        <h3 className="font-display text-lg font-bold text-ink">Detaylı Rapor</h3>
+        <h3 className="font-display text-lg font-bold text-ink">
+          {t('wealth.analytics.report.title')}
+        </h3>
         <div className="inline-flex bg-card border-2 border-ink p-1 rounded-xl gap-1">
           <button
             type="button"
@@ -87,7 +93,7 @@ const DetailedReport = ({ transactions = [], categories = [], privacyMode = fals
                 : 'text-ink/70 hover:text-ink'
             }`}
           >
-            Giderler
+            {t('wealth.analytics.report.expenses')}
           </button>
           <button
             type="button"
@@ -98,7 +104,7 @@ const DetailedReport = ({ transactions = [], categories = [], privacyMode = fals
                 : 'text-ink/70 hover:text-ink'
             }`}
           >
-            Gelirler
+            {t('wealth.analytics.report.income')}
           </button>
         </div>
       </div>
@@ -119,15 +125,17 @@ const DetailedReport = ({ transactions = [], categories = [], privacyMode = fals
                     <ChevronRight className="w-4 h-4 text-ink shrink-0" />
                   )}
                   <span className="font-display font-bold text-sm text-ink truncate">
-                    {cat.name}
+                    {cat.id === 'uncategorized'
+                      ? t('wealth.analytics.report.uncategorized')
+                      : getCategoryName(cat, lang)}
                   </span>
                 </div>
                 <span
-                  className={`font-display text-sm font-bold px-2 py-0.5 rounded-lg border-2 border-ink shrink-0 ${
+                  className={`font-display text-sm font-bold px-2 py-0.5 rounded-lg border-2 border-ink shrink-0 tabular-nums ${
                     reportType === 'income' ? 'bg-lime text-ink' : 'bg-coral text-ink'
                   }`}
                 >
-                  {privacyMode ? '₺***' : formatCurrency(cat.total)}
+                  {formatCurrency(cat.total, privacyMode, locale)}
                 </span>
               </button>
 
@@ -149,38 +157,45 @@ const DetailedReport = ({ transactions = [], categories = [], privacyMode = fals
                               <ChevronRight className="w-3.5 h-3.5 text-ink shrink-0" />
                             )}
                             <span className="text-sm font-semibold text-ink truncate">
-                              {sub.name}
+                              {sub.name === 'Genel'
+                                ? t('wealth.analytics.report.generalSub')
+                                : getSubcategoryName(sub.name, lang)}
                             </span>
                           </div>
-                          <span className="font-display text-sm font-bold text-ink shrink-0">
-                            {privacyMode ? '₺***' : formatCurrency(sub.total)}
+                          <span className="font-display text-sm font-bold text-ink shrink-0 tabular-nums">
+                            {formatCurrency(sub.total, privacyMode, locale)}
                           </span>
                         </button>
 
                         {expandedSubcategory === sub.name && (
                           <div className="bg-card border-t border-ink/15 py-1.5 divide-y divide-ink/10">
-                            {sub.transactions.map((t) => (
-                              <div
-                                key={t.id}
-                                className="flex justify-between items-center py-2 px-4 pl-14"
-                              >
-                                <div className="min-w-0 text-xs text-ink/70 font-medium truncate">
-                                  <span>{new Date(t.date).toLocaleDateString('tr-TR')}</span>
-                                  {t.description && <span> • {t.description}</span>}
-                                </div>
-                                <span
-                                  className={`text-xs font-bold whitespace-nowrap ml-2 px-1.5 py-0.5 rounded border border-ink ${
-                                    reportType === 'income' ? 'bg-lime text-ink' : 'bg-coral text-ink'
-                                  }`}
+                            {sub.transactions.map((tx) => {
+                              const localizedDesc = resolveTransactionDescription(tx, t);
+                              return (
+                                <div
+                                  key={tx.id}
+                                  className="flex justify-between items-center py-2 px-4 pl-14"
                                 >
-                                  {privacyMode
-                                    ? '₺***'
-                                    : `${reportType === 'expense' ? '-' : '+'}${formatCurrency(
-                                        t.amount
-                                      )}`}
-                                </span>
-                              </div>
-                            ))}
+                                  <div className="min-w-0 text-xs text-ink/70 font-medium truncate">
+                                    <span>{new Date(tx.date).toLocaleDateString(locale)}</span>
+                                    {localizedDesc && <span> • {localizedDesc}</span>}
+                                  </div>
+                                  <span
+                                    className={`text-xs font-bold whitespace-nowrap ml-2 px-1.5 py-0.5 rounded border border-ink tabular-nums ${
+                                      reportType === 'income' ? 'bg-lime text-ink' : 'bg-coral text-ink'
+                                    }`}
+                                  >
+                                    {privacyMode
+                                      ? '₺***'
+                                      : `${reportType === 'expense' ? '-' : '+'}${formatCurrency(
+                                          tx.amount,
+                                          false,
+                                          locale
+                                        )}`}
+                                  </span>
+                                </div>
+                              );
+                            })}
                           </div>
                         )}
                       </div>
@@ -191,7 +206,9 @@ const DetailedReport = ({ transactions = [], categories = [], privacyMode = fals
           ))
         ) : (
           <div className="p-8 text-center text-ink/60 text-sm font-medium">
-            Bu dönem için {reportType === 'expense' ? 'gider' : 'gelir'} kaydı bulunamadı.
+            {reportType === 'expense'
+              ? t('wealth.analytics.report.emptyExpense')
+              : t('wealth.analytics.report.emptyIncome')}
           </div>
         )}
       </div>

@@ -21,18 +21,21 @@ export const createMockData = () => {
   const accounts = [
     {
       id: 'acc_cash',
+      demoKey: 'acc_cash',
       name: 'Nakit Cüzdan',
       type: 'cash',
       initialBalance: 1200,
     },
     {
       id: 'acc_bank',
+      demoKey: 'acc_bank',
       name: 'Öğrenci Banka Hesabı',
       type: 'bank',
       initialBalance: 4500,
     },
     {
       id: 'acc_cc',
+      demoKey: 'acc_cc',
       name: 'Kampüs Kredi Kartı',
       type: 'credit_card',
       initialBalance: 0,
@@ -45,6 +48,7 @@ export const createMockData = () => {
     // Current 30 days - Income
     {
       id: 'tx_1',
+      demoKey: 'tx_1',
       type: 'income',
       amount: 4500,
       description: 'Aylık Burs ve Aile Desteği',
@@ -55,6 +59,7 @@ export const createMockData = () => {
     },
     {
       id: 'tx_2',
+      demoKey: 'tx_2',
       type: 'income',
       amount: 3200,
       description: 'Yarı Zamanlı Kampüs Asistanlığı',
@@ -65,6 +70,7 @@ export const createMockData = () => {
     },
     {
       id: 'tx_3',
+      demoKey: 'tx_3',
       type: 'income',
       amount: 1750,
       description: 'Web Tasarım Freelance Proje',
@@ -77,6 +83,7 @@ export const createMockData = () => {
     // Current 30 days - Transfers
     {
       id: 'tx_4',
+      demoKey: 'tx_4',
       type: 'transfer',
       amount: 1000,
       description: 'ATM Nakit Çekim',
@@ -89,6 +96,7 @@ export const createMockData = () => {
     // Current 30 days - Expenses (Bank & Cash)
     {
       id: 'tx_5',
+      demoKey: 'tx_5',
       type: 'expense',
       amount: 2600,
       description: 'Yurt / Ev Kira Payı',
@@ -99,6 +107,7 @@ export const createMockData = () => {
     },
     {
       id: 'tx_6',
+      demoKey: 'tx_6',
       type: 'expense',
       amount: 640,
       description: 'Haftalık Market Alışverişi',
@@ -109,6 +118,7 @@ export const createMockData = () => {
     },
     {
       id: 'tx_7',
+      demoKey: 'tx_7',
       type: 'expense',
       amount: 320,
       description: 'Öğrenci Akbil ve Metro Yükleme',
@@ -119,6 +129,7 @@ export const createMockData = () => {
     },
     {
       id: 'tx_8',
+      demoKey: 'tx_8',
       type: 'expense',
       amount: 215,
       description: 'Kampüs Kafe ve Kahve',
@@ -129,6 +140,7 @@ export const createMockData = () => {
     },
     {
       id: 'tx_9',
+      demoKey: 'tx_9',
       type: 'expense',
       amount: 420,
       description: 'Telefon ve İnternet Faturası',
@@ -139,6 +151,7 @@ export const createMockData = () => {
     },
     {
       id: 'tx_10',
+      demoKey: 'tx_10',
       type: 'expense',
       amount: 390,
       description: 'Ders Kitapları ve Fotokopi',
@@ -149,6 +162,7 @@ export const createMockData = () => {
     },
     {
       id: 'tx_11',
+      demoKey: 'tx_11',
       type: 'expense',
       amount: 510,
       description: 'Market ve Atıştırmalık',
@@ -159,6 +173,7 @@ export const createMockData = () => {
     },
     {
       id: 'tx_12',
+      demoKey: 'tx_12',
       type: 'expense',
       amount: 280,
       description: 'Arkadaşlarla Akşam Yemeği',
@@ -171,6 +186,7 @@ export const createMockData = () => {
     // Current 30 days - Credit Card (Single + Installment)
     {
       id: 'tx_13',
+      demoKey: 'tx_13',
       type: 'expense',
       amount: 149,
       description: 'Müzik ve Bulut Abonelikleri',
@@ -181,6 +197,7 @@ export const createMockData = () => {
     },
     {
       id: 'tx_14',
+      demoKey: 'tx_14',
       type: 'expense',
       amount: 270,
       description: 'Online Yemek Siparişi',
@@ -191,6 +208,7 @@ export const createMockData = () => {
     },
     {
       id: 'tx_15',
+      demoKey: 'tx_15',
       type: 'expense',
       amount: 2400,
       description: 'Çalışma Kulaklığı (3 Taksit)',
@@ -205,6 +223,7 @@ export const createMockData = () => {
     },
     {
       id: 'tx_16',
+      demoKey: 'tx_16',
       type: 'expense',
       amount: 185,
       description: 'Eczane Vitamin Alışverişi',
@@ -217,6 +236,7 @@ export const createMockData = () => {
     // Previous period (35-48 days ago) for trend & comparison charts
     {
       id: 'tx_17',
+      demoKey: 'tx_17',
       type: 'income',
       amount: 4500,
       description: 'Önceki Ay Burs Desteği',
@@ -227,6 +247,7 @@ export const createMockData = () => {
     },
     {
       id: 'tx_18',
+      demoKey: 'tx_18',
       type: 'expense',
       amount: 2600,
       description: 'Önceki Ay Yurt / Kira',
@@ -237,6 +258,7 @@ export const createMockData = () => {
     },
     {
       id: 'tx_19',
+      demoKey: 'tx_19',
       type: 'expense',
       amount: 850,
       description: 'Önceki Ay Market Alışverişi',
@@ -247,6 +269,7 @@ export const createMockData = () => {
     },
     {
       id: 'tx_20',
+      demoKey: 'tx_20',
       type: 'expense',
       amount: 720,
       description: 'Mevsimlik Giyim',

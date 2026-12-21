@@ -8,6 +8,7 @@ import DetailedReport from './DetailedReport';
 import CreditCardStatements from './CreditCardStatements';
 import EmptyState from '../common/EmptyState';
 import { getDateRange, filterTransactionsByDateRange } from '../../utils/dateUtils';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 const WalletAnalysis = ({
   transactions = [],
@@ -15,6 +16,7 @@ const WalletAnalysis = ({
   accounts = [],
   privacyMode = false,
 }) => {
+  const { t } = useLanguage();
   const [dateFilter, setDateFilter] = useState('30days');
   const [customRange, setCustomRange] = useState({ start: '', end: '' });
 
@@ -48,8 +50,8 @@ const WalletAnalysis = ({
     return (
       <EmptyState
         icon={BarChart3}
-        title="Analiz İçin Veri Bekleniyor"
-        description="Cüzdan sekmesinden hesap ve işlem eklediğinde veya üst menüden demo verilerini yüklediğinde grafikler burada görünecek."
+        title={t('wealth.analytics.emptyTitle')}
+        description={t('wealth.analytics.emptyDescription')}
       />
     );
   }
@@ -63,7 +65,9 @@ const WalletAnalysis = ({
       {dateFilter === 'custom' && (
         <div className="nb-card-sm p-3 grid grid-cols-1 sm:grid-cols-2 gap-3 bg-card">
           <div>
-            <label className="text-xs font-bold text-ink/75 block mb-1">Başlangıç</label>
+            <label className="text-xs font-bold text-ink/75 block mb-1">
+              {t('wealth.analytics.dateStart')}
+            </label>
             <input
               type="date"
               value={customRange.start}
@@ -72,7 +76,9 @@ const WalletAnalysis = ({
             />
           </div>
           <div>
-            <label className="text-xs font-bold text-ink/75 block mb-1">Bitiş</label>
+            <label className="text-xs font-bold text-ink/75 block mb-1">
+              {t('wealth.analytics.dateEnd')}
+            </label>
             <input
               type="date"
               value={customRange.end}
@@ -86,10 +92,10 @@ const WalletAnalysis = ({
       {/* Summary badge */}
       <div className="flex items-center justify-between px-1">
         <span className="text-xs font-bold uppercase tracking-wider text-ink/70">
-          Dönem Özeti
+          {t('wealth.analytics.periodSummary')}
         </span>
-        <span className="text-xs font-bold px-2.5 py-1 rounded-lg border-2 border-ink bg-sun text-ink">
-          {filteredTransactions.length} işlem listeleniyor
+        <span className="text-xs font-bold px-2.5 py-1 rounded-lg border-2 border-ink bg-sun text-ink tabular-nums">
+          {t('wealth.analytics.txCountLabel', { count: filteredTransactions.length })}
         </span>
       </div>
 

@@ -253,6 +253,7 @@ export const createDemoRpgState = () => {
     // Day -1 (Health, Knowledge)
     {
       id: 'act_demo_1',
+      demoKey: 'focus_demo',
       category: 'knowledge',
       title: 'Odak Oturumu',
       description: '2 Pomodoro bloğu: Veri Yapıları tekrar',
@@ -263,6 +264,7 @@ export const createDemoRpgState = () => {
     },
     {
       id: 'act_demo_2',
+      demoKey: 'water_goal_demo',
       category: 'health',
       title: 'Su Hedefi',
       description: 'Günlük 2.000 ml su hedefi tamamlandı',
@@ -274,6 +276,7 @@ export const createDemoRpgState = () => {
     // Day -2 (Wealth, Knowledge)
     {
       id: 'act_demo_3',
+      demoKey: 'reading_demo',
       category: 'knowledge',
       title: 'Okuma',
       description: 'Atomik Alışkanlıklar kitabından 32 sayfa okundu',
@@ -284,6 +287,7 @@ export const createDemoRpgState = () => {
     },
     {
       id: 'act_demo_4',
+      demoKey: 'budget_demo',
       category: 'wealth',
       title: 'Bütçe Kaydı',
       description: 'Market ve atıştırmalık harcaması kaydedildi (-₺510)',
@@ -295,6 +299,7 @@ export const createDemoRpgState = () => {
     // Day -3 (Health, Knowledge)
     {
       id: 'act_demo_5',
+      demoKey: 'english_demo',
       category: 'knowledge',
       title: 'İngilizce Pratiği',
       description: '40 dakika teknik makale okuma ve kelime notu',
@@ -305,6 +310,7 @@ export const createDemoRpgState = () => {
     },
     {
       id: 'act_demo_6',
+      demoKey: 'walk_demo',
       category: 'health',
       title: 'Sabah Yürüyüşü',
       description: 'Kampüste 45 dakika tempolu yürüyüş',
@@ -316,6 +322,7 @@ export const createDemoRpgState = () => {
     // Day -4 (Wealth)
     {
       id: 'act_demo_7',
+      demoKey: 'savings_demo',
       category: 'wealth',
       title: 'Tasarruf Adımı',
       description: 'Acil durum hedefi için ₺400 ayrıldı',
@@ -326,6 +333,7 @@ export const createDemoRpgState = () => {
     },
     {
       id: 'act_demo_8',
+      demoKey: 'income_demo',
       category: 'wealth',
       title: 'Gelir Girişi',
       description: 'Web tasarım freelance ödemesi eklendi (+₺1.750)',
@@ -337,6 +345,7 @@ export const createDemoRpgState = () => {
     // Day -5 (Health, Knowledge)
     {
       id: 'act_demo_9',
+      demoKey: 'workout_demo',
       category: 'health',
       title: 'Antrenman',
       description: '35 dakika kuvvet ve esneme egzersizi',
@@ -347,6 +356,7 @@ export const createDemoRpgState = () => {
     },
     {
       id: 'act_demo_10',
+      demoKey: 'study_demo',
       category: 'knowledge',
       title: 'Ders Notu',
       description: 'Lineer Cebir vize özet kartları hazırlandı',
@@ -358,6 +368,7 @@ export const createDemoRpgState = () => {
     // Day -6 (Wealth, Health)
     {
       id: 'act_demo_11',
+      demoKey: 'sleep_demo',
       category: 'health',
       title: 'Uyku Takibi',
       description: '7,5 saat düzenli uyku kaydedildi',
@@ -368,6 +379,7 @@ export const createDemoRpgState = () => {
     },
     {
       id: 'act_demo_12',
+      demoKey: 'analysis_demo',
       category: 'wealth',
       title: 'Harcama Analizi',
       description: 'Kampüs kredi kartı ekstre özeti kontrol edildi',

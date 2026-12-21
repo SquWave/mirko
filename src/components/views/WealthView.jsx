@@ -5,11 +5,12 @@ import WalletComponent from '../Wallet';
 import Statistics from '../Statistics';
 import SavingsGoalsCard from '../wealth/SavingsGoalsCard';
 import { useRpg } from '../../rpg/RpgContext';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 const WEALTH_SUBTABS = [
-  { id: 'overview', label: 'Özet', icon: LayoutDashboard },
-  { id: 'wallet', label: 'Cüzdan', icon: Wallet },
-  { id: 'statistics', label: 'Analiz', icon: BarChart3 },
+  { id: 'overview', labelKey: 'wealth.subtabs.overview', icon: LayoutDashboard },
+  { id: 'wallet', labelKey: 'wealth.subtabs.wallet', icon: Wallet },
+  { id: 'statistics', labelKey: 'wealth.subtabs.statistics', icon: BarChart3 },
 ];
 
 const WealthView = ({
@@ -31,6 +32,7 @@ const WealthView = ({
   onContributeGoal,
   onDeleteGoal,
 }) => {
+  const { t } = useLanguage();
   const [subTab, setSubTab] = useState('overview');
   const { statProgress } = useRpg();
   const wealthStat = statProgress.wealth;
@@ -54,7 +56,7 @@ const WealthView = ({
         <div
           className="inline-flex items-center gap-1.5 p-1.5 rounded-2xl bg-card border-2 border-ink shadow-brutal-sm self-start"
           role="tablist"
-          aria-label="Finans bölümleri"
+          aria-label={t('wealth.ariaTabs')}
         >
           {WEALTH_SUBTABS.map((tab) => {
             const Icon = tab.icon;
@@ -73,17 +75,17 @@ const WealthView = ({
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
-                <span>{tab.label}</span>
+                <span>{t(tab.labelKey)}</span>
               </button>
             );
           })}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="nb-card-sm px-3 py-1.5 bg-lime/55 inline-flex items-center gap-1.5 text-xs font-bold text-ink">
+          <div className="nb-card-sm px-3 py-1.5 bg-lime/55 inline-flex items-center gap-1.5 text-xs font-bold text-ink tabular-nums">
             <Sparkles className="w-3.5 h-3.5 shrink-0" />
             <span>
-              Finans Sv. {wealthStat.level} · {wealthStat.xp} XP
+              {t('wealth.statBadge', { level: wealthStat.level, xp: wealthStat.xp })}
             </span>
           </div>
           <button
@@ -92,7 +94,7 @@ const WealthView = ({
             className="nb-btn px-3 py-1.5 bg-sun hover:bg-sun/85 inline-flex items-center gap-1.5 text-xs text-ink"
           >
             <PiggyBank className="w-3.5 h-3.5 shrink-0" />
-            <span>Birikim Hedefleri</span>
+            <span>{t('wealth.goalsBtn')}</span>
           </button>
         </div>
       </div>

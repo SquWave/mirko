@@ -25,7 +25,14 @@ import {
   Filter,
   Search,
 } from 'lucide-react';
-import { formatDateForInput } from '../utils/formatters';
+import { formatCurrency, formatDateForInput } from '../utils/formatters';
+import { getCategoryName, getSubcategoryName } from '../data/defaultCategories';
+import { useLanguage } from '../i18n/LanguageContext';
+import {
+  formatPercentLocalized,
+  resolveAccountName,
+  resolveTransactionDescription,
+} from '../i18n/formatters';
 import {
   getPeriodForDate,
   getPeriodBounds,
@@ -60,37 +67,43 @@ const renderCategoryIcon = (iconName) => {
   return <Icon className="w-4 h-4 text-ink" />;
 };
 
-const formatTRY = (val) =>
-  new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(val);
-
 const TransactionJournalRow = ({
-  transaction: t,
+  transaction: tx,
   accounts,
   categories,
   privacyMode,
   showDate = true,
   onEdit,
   onDelete,
+  lang,
+  locale,
+  t,
 }) => {
-  const account = accounts.find((a) => a.id === t.accountId);
-  const toAccount = t.toAccountId ? accounts.find((a) => a.id === t.toAccountId) : null;
+  const account = accounts.find((a) => a.id === tx.accountId);
+  const toAccount = tx.toAccountId ? accounts.find((a) => a.id === tx.toAccountId) : null;
 
   let iconName = 'Wallet';
-  if (t.type !== 'transfer') {
+  if (tx.type !== 'transfer') {
     const mainCat = categories.find(
-      (c) => c.subcategories.includes(t.category) || c.name === t.category
+      (c) => c.subcategories.includes(tx.category) || c.name === tx.category
     );
     if (mainCat) iconName = mainCat.icon;
   }
 
   const badgeBg =
-    t.type === 'income' ? 'bg-lime' : t.type === 'transfer' ? 'bg-sun' : 'bg-coral';
+    tx.type === 'income' ? 'bg-lime' : tx.type === 'transfer' ? 'bg-sun' : 'bg-coral';
+  const localizedCategory = tx.category
+    ? getSubcategoryName(tx.category, lang)
+    : tx.type === 'transfer'
+    ? t('wealth.wallet.transfer')
+    : t('wealth.wallet.defaultTxDesc');
+  const localizedDesc = resolveTransactionDescription(tx, t);
 
   return (
     <div className="nb-card-sm p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-cream/60 transition-colors">
       <div className="flex items-center gap-3 min-w-0">
         <div className={`p-2 rounded-xl border-2 border-ink shrink-0 ${badgeBg}`}>
-          {t.type === 'transfer' ? (
+          {tx.type === 'transfer' ? (
             <ArrowRightLeft className="w-4 h-4 text-ink" />
           ) : (
             renderCategoryIcon(iconName)
@@ -98,35 +111,38 @@ const TransactionJournalRow = ({
         </div>
         <div className="min-w-0">
           <div className="font-display font-bold text-sm text-ink truncate">
-            {t.category || (t.type === 'transfer' ? 'Transfer' : 'İşlem')}
+            {localizedCategory}
           </div>
           <div className="text-xs text-ink/70 font-medium truncate">
-            {showDate && <span>{new Date(t.date).toLocaleDateString('tr-TR')}</span>}
+            {showDate && <span>{new Date(tx.date).toLocaleDateString(locale)}</span>}
             {account && (
               <span>
                 {showDate ? ' • ' : ''}
-                {account.name} {toAccount ? `→ ${toAccount.name}` : ''}
+                {resolveAccountName(account, t)}{' '}
+                {toAccount ? `→ ${resolveAccountName(toAccount, t)}` : ''}
               </span>
             )}
           </div>
-          {t.description && (
-            <div className="text-xs text-ink/60 mt-0.5 truncate">{t.description}</div>
+          {localizedDesc && (
+            <div className="text-xs text-ink/60 mt-0.5 truncate">{localizedDesc}</div>
           )}
           <div className="flex flex-wrap gap-1.5 mt-1 empty:hidden">
-            {t.installmentCount > 1 && (
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-sun border border-ink text-ink">
-                {t.installmentCount} Taksit •{' '}
-                {privacyMode ? '₺***' : formatTRY(t.installmentAmount)}/ay
+            {tx.installmentCount > 1 && (
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-sun border border-ink text-ink tabular-nums">
+                {t('wealth.wallet.installmentMonthly', {
+                  count: tx.installmentCount,
+                  amount: formatCurrency(tx.installmentAmount, privacyMode, locale),
+                })}
               </span>
             )}
-            {t.postponeToNextStatement && (
+            {tx.postponeToNextStatement && (
               <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-cream border border-ink text-ink">
-                Sonraki Ekstre
+                {t('wealth.quickTx.nextStatement')}
               </span>
             )}
-            {t.includeInPreviousStatement && (
+            {tx.includeInPreviousStatement && (
               <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-lime/60 border border-ink text-ink">
-                Önceki Ekstre
+                {t('wealth.quickTx.prevStatement')}
               </span>
             )}
           </div>
@@ -135,29 +151,29 @@ const TransactionJournalRow = ({
 
       <div className="flex items-center gap-2 shrink-0">
         <span
-          className={`font-display text-sm font-bold px-2.5 py-1 rounded-lg border-2 border-ink whitespace-nowrap ${badgeBg} text-ink`}
+          className={`font-display text-sm font-bold px-2.5 py-1 rounded-lg border-2 border-ink whitespace-nowrap tabular-nums ${badgeBg} text-ink`}
         >
-          {t.type === 'income' ? '+' : t.type === 'transfer' ? '' : '-'}
-          {privacyMode ? '₺***' : formatTRY(t.amount)}
+          {tx.type === 'income' ? '+' : tx.type === 'transfer' ? '' : '-'}
+          {formatCurrency(tx.amount, privacyMode, locale)}
         </span>
         <div className="flex gap-1">
           <button
             type="button"
-            onClick={() => onEdit(t)}
+            onClick={() => onEdit(tx)}
             className="p-1.5 rounded-lg border-2 border-transparent hover:border-ink hover:bg-sun text-ink/70 hover:text-ink transition-colors"
-            aria-label="İşlemi düzenle"
+            aria-label={t('wealth.wallet.editTxAria')}
           >
             <Pencil className="w-4 h-4" />
           </button>
           <button
             type="button"
             onClick={() => {
-              if (confirm('Bu işlemi silmek istediğinize emin misiniz?')) {
-                onDelete(t.id);
+              if (confirm(t('wealth.wallet.confirmDeleteTx'))) {
+                onDelete(tx.id);
               }
             }}
             className="p-1.5 rounded-lg border-2 border-transparent hover:border-ink hover:bg-coral text-ink/70 hover:text-ink transition-colors"
-            aria-label="İşlemi sil"
+            aria-label={t('wealth.wallet.deleteTxAria')}
           >
             <Trash2 className="w-4 h-4" />
           </button>
@@ -179,6 +195,8 @@ const Wallet = ({
   categories = [],
   privacyMode = false,
 }) => {
+  const { lang, locale, t } = useLanguage();
+  const formatTRY = (val) => formatCurrency(val, false, locale);
   const [isAdding, setIsAdding] = useState(false);
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
@@ -277,7 +295,7 @@ const Wallet = ({
 
       const label = labelPrefix
         ? labelPrefix
-        : start.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' });
+        : start.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
 
       return {
         label,
@@ -297,11 +315,11 @@ const Wallet = ({
       }
       const pDef = { month: fMonth, year: fYear };
       const { start } = getPeriodBounds(pDef, statDay);
-      const mName = start.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' });
-      periods.push(buildPeriodEntry(pDef, `${mName} (Gelecek)`));
+      const mName = start.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
+      periods.push(buildPeriodEntry(pDef, t('wealth.wallet.futureSuffix', { month: mName })));
     }
 
-    periods.push(buildPeriodEntry(currentPeriodDef, 'Güncel Dönem'));
+    periods.push(buildPeriodEntry(currentPeriodDef, t('wealth.wallet.currentPeriod')));
 
     for (let i = 1; i <= 12; i++) {
       let pMonth = currentPeriodDef.month - i;
@@ -404,29 +422,35 @@ const Wallet = ({
   );
 
   const filteredTransactions = useMemo(() => {
-    return safeTransactions.filter((t) => {
+    return safeTransactions.filter((tx) => {
       if (filterCategory) {
         const mainCat = categories.find((c) => c.id === filterCategory);
         if (!mainCat) return false;
-        if (!mainCat.subcategories.includes(t.category) && mainCat.name !== t.category) return false;
+        if (!mainCat.subcategories.includes(tx.category) && mainCat.name !== tx.category) {
+          return false;
+        }
       }
-      if (filterAccount && t.accountId !== filterAccount) return false;
+      if (filterAccount && tx.accountId !== filterAccount) return false;
       if (filterStartDate) {
-        const txDate = new Date(t.date);
+        const txDate = new Date(tx.date);
         const startDate = new Date(filterStartDate);
         startDate.setHours(0, 0, 0, 0);
         if (txDate < startDate) return false;
       }
       if (filterEndDate) {
-        const txDate = new Date(t.date);
+        const txDate = new Date(tx.date);
         const endDate = new Date(filterEndDate);
         endDate.setHours(23, 59, 59, 999);
         if (txDate > endDate) return false;
       }
       if (searchQuery) {
         const query = searchQuery.toLowerCase();
-        const desc = t.description ? t.description.toLowerCase() : '';
-        if (!desc.includes(query)) return false;
+        const desc = (tx.description || '').toLowerCase();
+        const localizedDesc = resolveTransactionDescription(tx, t).toLowerCase();
+        const localizedCat = getSubcategoryName(tx.category, lang).toLowerCase();
+        if (!desc.includes(query) && !localizedDesc.includes(query) && !localizedCat.includes(query)) {
+          return false;
+        }
       }
       return true;
     });
@@ -438,6 +462,8 @@ const Wallet = ({
     filterEndDate,
     searchQuery,
     categories,
+    lang,
+    t,
   ]);
 
   const hasActiveFilters =
@@ -456,7 +482,7 @@ const Wallet = ({
     if (!accountName) return;
 
     if (accountType === 'credit_card' && !creditLimit) {
-      alert('Kredi kartı için limit girmeniz zorunludur.');
+      alert(t('wealth.wallet.alerts.limitRequired'));
       return;
     }
 
@@ -493,7 +519,7 @@ const Wallet = ({
     if (!editingAccount || !editingAccount.name) return;
 
     if (editingAccount.type === 'credit_card' && !editingAccount.creditLimit) {
-      alert('Kredi kartı için limit girmeniz zorunludur.');
+      alert(t('wealth.wallet.alerts.limitRequired'));
       return;
     }
 
@@ -516,27 +542,27 @@ const Wallet = ({
 
     const numAmount = Number(amount);
     if (!amount || numAmount <= 0) {
-      alert("Lütfen 0'dan büyük bir tutar girin.");
+      alert(t('wealth.wallet.alerts.amountPositive'));
       return;
     }
 
     if (!selectedAccountId) {
-      alert('Lütfen bir hesap seçin.');
+      alert(t('wealth.wallet.alerts.accountRequired'));
       return;
     }
 
     if (type === 'transfer' && !toAccountId) {
-      alert('Lütfen hedef hesabı seçin.');
+      alert(t('wealth.wallet.alerts.targetRequired'));
       return;
     }
 
     if (type === 'transfer' && selectedAccountId === toAccountId) {
-      alert('Aynı hesaba transfer yapamazsınız.');
+      alert(t('wealth.wallet.alerts.sameAccount'));
       return;
     }
 
     if (type !== 'transfer' && !category) {
-      alert('Lütfen bir kategori seçin.');
+      alert(t('wealth.wallet.alerts.categoryRequired'));
       return;
     }
 
@@ -548,9 +574,10 @@ const Wallet = ({
           useInterest && totalWithInterest ? Number(totalWithInterest) : numAmount;
         if (effectiveTotal > remainingLimit) {
           alert(
-            `Kart limitiniz aşılıyor!\n\nKalan limit: ${formatTRY(
-              remainingLimit
-            )}\nHarcama tutarı: ${formatTRY(effectiveTotal)}`
+            t('wealth.wallet.alerts.limitExceeded', {
+              remaining: formatTRY(remainingLimit),
+              amount: formatTRY(effectiveTotal),
+            })
           );
           return;
         }
@@ -681,12 +708,14 @@ const Wallet = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <span className="inline-block text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-lg bg-lime border-2 border-ink mb-1.5">
-            Hesaplar &amp; Kayıtlar
+            {t('wealth.wallet.pill')}
           </span>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink">Cüzdan</h1>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink">
+            {t('wealth.wallet.heading')}
+          </h1>
           <div className="text-sm font-semibold text-ink/75 mt-0.5">
-            Toplam Nakit &amp; Banka:{' '}
-            <span className="font-display font-bold text-ink">
+            {t('wealth.wallet.totalCashBank')}{' '}
+            <span className="font-display font-bold text-ink tabular-nums">
               {privacyMode ? '₺***' : formatTRY(totalBalance)}
             </span>
           </div>
@@ -704,7 +733,7 @@ const Wallet = ({
             }`}
           >
             <WalletIcon className="w-4 h-4" />
-            <span>Hesap Ekle</span>
+            <span>{t('wealth.wallet.addAccount')}</span>
           </button>
           <button
             type="button"
@@ -717,7 +746,7 @@ const Wallet = ({
             }`}
           >
             {isAdding ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-            <span>{isAdding ? 'Kapat' : 'İşlem Ekle'}</span>
+            <span>{isAdding ? t('wealth.wallet.close') : t('wealth.wallet.addTx')}</span>
           </button>
         </div>
       </div>
@@ -726,32 +755,30 @@ const Wallet = ({
       {isAddingAccount && (
         <form onSubmit={handleAddAccount} className="nb-card p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="font-display text-lg font-bold text-ink">Yeni Hesap Ekle</h3>
+            <h3 className="font-display text-lg font-bold text-ink">
+              {t('wealth.wallet.newAccountTitle')}
+            </h3>
             <button
               type="button"
               onClick={() => setIsAddingAccount(false)}
               className="nb-btn p-1 bg-cream hover:bg-coral text-ink"
-              aria-label="Kapat"
+              aria-label={t('wealth.wallet.close')}
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
           <div className="grid grid-cols-3 gap-2">
-            {[
-              { id: 'cash', label: 'Nakit' },
-              { id: 'bank', label: 'Banka' },
-              { id: 'credit_card', label: 'Kredi Kartı' },
-            ].map((item) => (
+            {['cash', 'bank', 'credit_card'].map((id) => (
               <button
-                key={item.id}
+                key={id}
                 type="button"
-                onClick={() => setAccountType(item.id)}
+                onClick={() => setAccountType(id)}
                 className={`py-2 rounded-xl text-xs sm:text-sm font-bold border-2 border-ink transition-colors ${
-                  accountType === item.id ? 'bg-sun shadow-brutal-sm text-ink' : 'bg-cream text-ink/70'
+                  accountType === id ? 'bg-sun shadow-brutal-sm text-ink' : 'bg-cream text-ink/70'
                 }`}
               >
-                {item.label}
+                {t(`wealth.wallet.accountTypes.${id}`)}
               </button>
             ))}
           </div>
@@ -760,8 +787,8 @@ const Wallet = ({
             type="text"
             placeholder={
               accountType === 'credit_card'
-                ? 'Kart Adı (Örn: Kampüs Kredi Kartı)'
-                : 'Hesap Adı (Örn: Nakit Cüzdan)'
+                ? t('wealth.wallet.cardNamePlaceholder')
+                : t('wealth.wallet.accountNamePlaceholder')
             }
             value={accountName}
             onChange={(e) => setAccountName(e.target.value)}
@@ -773,7 +800,7 @@ const Wallet = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <input
                 type="number"
-                placeholder="Kart Limiti (₺)"
+                placeholder={t('wealth.wallet.cardLimitPlaceholder')}
                 value={creditLimit}
                 onChange={(e) => setCreditLimit(e.target.value)}
                 className="nb-input w-full"
@@ -787,7 +814,7 @@ const Wallet = ({
                 >
                   {[...Array(31)].map((_, i) => (
                     <option key={i + 1} value={i + 1}>
-                      Ekstre Kesim: Ayın {i + 1}. günü
+                      {t('wealth.wallet.statementDayOption', { day: i + 1 })}
                     </option>
                   ))}
                 </select>
@@ -796,7 +823,7 @@ const Wallet = ({
           ) : (
             <input
               type="number"
-              placeholder="Başlangıç Bakiyesi (Opsiyonel)"
+              placeholder={t('wealth.wallet.initialBalancePlaceholder')}
               value={initialBalance}
               onChange={(e) => setInitialBalance(e.target.value)}
               className="nb-input w-full"
@@ -804,7 +831,7 @@ const Wallet = ({
           )}
 
           <button type="submit" className="nb-btn w-full py-2.5 bg-lime text-ink font-display">
-            Hesap Oluştur
+            {t('wealth.wallet.createAccount')}
           </button>
         </form>
       )}
@@ -814,11 +841,17 @@ const Wallet = ({
         <div className="fixed inset-0 bg-ink/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
           <form onSubmit={handleSaveAccount} className="nb-card p-6 w-full max-w-sm space-y-3">
             <h3 className="font-display text-lg font-bold text-ink">
-              {editingAccount.type === 'credit_card' ? 'Kredi Kartını Düzenle' : 'Hesabı Düzenle'}
+              {editingAccount.type === 'credit_card'
+                ? t('wealth.wallet.editCardTitle')
+                : t('wealth.wallet.editAccountTitle')}
             </h3>
             <input
               type="text"
-              placeholder={editingAccount.type === 'credit_card' ? 'Kart Adı' : 'Hesap Adı'}
+              placeholder={
+                editingAccount.type === 'credit_card'
+                  ? t('wealth.wallet.cardNameEdit')
+                  : t('wealth.wallet.accountNameEdit')
+              }
               value={editingAccount.name}
               onChange={(e) => setEditingAccount({ ...editingAccount, name: e.target.value })}
               className="nb-input w-full"
@@ -829,7 +862,7 @@ const Wallet = ({
               <>
                 <input
                   type="number"
-                  placeholder="Kart Limiti (₺)"
+                  placeholder={t('wealth.wallet.cardLimitPlaceholder')}
                   value={editingAccount.creditLimit || ''}
                   onChange={(e) =>
                     setEditingAccount({ ...editingAccount, creditLimit: e.target.value })
@@ -839,7 +872,7 @@ const Wallet = ({
                 />
                 <div>
                   <label className="text-xs font-bold text-ink/75 block mb-1">
-                    Ekstre Kesim Günü
+                    {t('wealth.wallet.statementDayLabel')}
                   </label>
                   <select
                     value={editingAccount.statementDay || 1}
@@ -850,7 +883,7 @@ const Wallet = ({
                   >
                     {[...Array(31)].map((_, i) => (
                       <option key={i + 1} value={i + 1}>
-                        Her ayın {i + 1}. günü
+                        {t('wealth.wallet.statementDayEditOption', { day: i + 1 })}
                       </option>
                     ))}
                   </select>
@@ -859,7 +892,7 @@ const Wallet = ({
             ) : (
               <input
                 type="number"
-                placeholder="Başlangıç Bakiyesi"
+                placeholder={t('wealth.wallet.initialBalanceEdit')}
                 value={editingAccount.initialBalance}
                 onChange={(e) =>
                   setEditingAccount({ ...editingAccount, initialBalance: e.target.value })
@@ -874,10 +907,10 @@ const Wallet = ({
                 onClick={() => setEditingAccount(null)}
                 className="nb-btn flex-1 py-2.5 bg-cream text-ink"
               >
-                İptal
+                {t('wealth.wallet.cancel')}
               </button>
               <button type="submit" className="nb-btn flex-1 py-2.5 bg-lime text-ink">
-                Kaydet
+                {t('wealth.wallet.save')}
               </button>
             </div>
           </form>
@@ -888,8 +921,8 @@ const Wallet = ({
       {accounts.length === 0 ? (
         <EmptyState
           icon={WalletIcon}
-          title="Henüz Hesap Eklenmedi"
-          description="Nakit cüzdanını, banka hesabını veya kredi kartını ekleyerek bütçe günlüğünü başlatabilirsin."
+          title={t('wealth.wallet.emptyAccountsTitle')}
+          description={t('wealth.wallet.emptyAccountsDesc')}
           action={
             <button
               type="button"
@@ -897,7 +930,7 @@ const Wallet = ({
               className="nb-btn inline-flex items-center gap-1.5 px-4 py-2 bg-lime text-sm text-ink"
             >
               <Plus className="w-4 h-4" />
-              <span>İlk Hesabı Ekle</span>
+              <span>{t('wealth.wallet.firstAccountBtn')}</span>
             </button>
           }
         />
@@ -937,34 +970,38 @@ const Wallet = ({
                       type="button"
                       onClick={() => handleEditAccount(acc)}
                       className="p-1.5 rounded-lg border border-transparent hover:border-ink hover:bg-sun text-ink/70 hover:text-ink transition-colors"
-                      aria-label="Hesabı düzenle"
+                      aria-label={t('wealth.wallet.editAccountAria')}
                     >
                       <Pencil className="w-4 h-4" />
                     </button>
                     <button
                       type="button"
                       onClick={() => {
-                        if (confirm('Bu hesabı silmek istediğinize emin misiniz?')) {
+                        if (confirm(t('wealth.wallet.confirmDeleteAccount'))) {
                           onDeleteAccount(acc.id);
                         }
                       }}
                       className="p-1.5 rounded-lg border border-transparent hover:border-ink hover:bg-coral text-ink/70 hover:text-ink transition-colors"
-                      aria-label="Hesabı sil"
+                      aria-label={t('wealth.wallet.deleteAccountAria')}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
 
-                <div className="font-display font-bold text-ink truncate mb-1">{acc.name}</div>
+                <div className="font-display font-bold text-ink truncate mb-1">
+                  {resolveAccountName(acc, t)}
+                </div>
 
                 {isCreditCard ? (
                   <>
-                    <div className="font-display text-xl font-bold text-ink">
+                    <div className="font-display text-xl font-bold text-ink tabular-nums">
                       {privacyMode ? '₺***' : formatTRY(balance)}
                     </div>
-                    <div className="text-xs font-medium text-ink/65">
-                      Limit: {privacyMode ? '***' : formatTRY(creditLimit)}
+                    <div className="text-xs font-medium text-ink/65 tabular-nums">
+                      {t('wealth.wallet.limitLabel', {
+                        limit: privacyMode ? '***' : formatTRY(creditLimit),
+                      })}
                     </div>
                     <div className="mt-2.5 h-2.5 bg-cream border-2 border-ink rounded-full overflow-hidden">
                       <div
@@ -974,13 +1011,19 @@ const Wallet = ({
                         style={{ width: `${usagePercent}%` }}
                       />
                     </div>
-                    <div className="flex justify-between items-center mt-1.5 text-[11px] font-semibold text-ink/70">
-                      <span>{privacyMode ? '**%' : `%${usagePercent.toFixed(0)}`} kullanıldı</span>
-                      <span>Kesim: {acc.statementDay || 1}</span>
+                    <div className="flex justify-between items-center mt-1.5 text-[11px] font-semibold text-ink/70 tabular-nums">
+                      <span>
+                        {t('wealth.wallet.usedPercent', {
+                          percent: privacyMode
+                            ? '**%'
+                            : formatPercentLocalized(usagePercent, lang),
+                        })}
+                      </span>
+                      <span>{t('wealth.wallet.cutShort', { day: acc.statementDay || 1 })}</span>
                     </div>
                   </>
                 ) : (
-                  <div className="font-display text-xl font-bold text-ink">
+                  <div className="font-display text-xl font-bold text-ink tabular-nums">
                     {privacyMode ? '₺***' : formatTRY(balance)}
                   </div>
                 )}
@@ -997,15 +1040,17 @@ const Wallet = ({
             <div className="flex justify-between items-center">
               <div>
                 <h3 className="font-display text-lg font-bold text-ink">
-                  {selectedCreditCard.name}
+                  {resolveAccountName(selectedCreditCard, t)}
                 </h3>
-                <p className="text-xs font-semibold text-ink/65">Dönem Geçmişi</p>
+                <p className="text-xs font-semibold text-ink/65">
+                  {t('wealth.wallet.cardHistorySubtitle')}
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedCreditCard(null)}
                 className="nb-btn p-1.5 bg-cream hover:bg-coral text-ink"
-                aria-label="Kapat"
+                aria-label={t('wealth.wallet.close')}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1013,21 +1058,29 @@ const Wallet = ({
 
             <div className="p-4 bg-cream border-2 border-ink rounded-xl space-y-2">
               <div className="flex justify-between items-center text-sm">
-                <span className="font-medium text-ink/75">Kart Limiti</span>
-                <span className="font-display font-bold text-ink">
+                <span className="font-medium text-ink/75">
+                  {t('wealth.wallet.cardLimitTitle')}
+                </span>
+                <span className="font-display font-bold text-ink tabular-nums">
                   {privacyMode ? '₺***' : formatTRY(selectedCreditCard.creditLimit || 0)}
                 </span>
               </div>
               <div className="flex justify-between items-center text-sm">
-                <span className="font-medium text-ink/75">Kalan Limit</span>
-                <span className="font-display font-bold text-ink px-2 py-0.5 rounded bg-lime border border-ink">
+                <span className="font-medium text-ink/75">
+                  {t('wealth.wallet.remainingLimit')}
+                </span>
+                <span className="font-display font-bold text-ink px-2 py-0.5 rounded bg-lime border border-ink tabular-nums">
                   {privacyMode ? '₺***' : formatTRY(accountBalances[selectedCreditCard.id] || 0)}
                 </span>
               </div>
               <div className="flex justify-between items-center text-sm">
-                <span className="font-medium text-ink/75">Ekstre Kesim Günü</span>
+                <span className="font-medium text-ink/75">
+                  {t('wealth.wallet.statementDayLabel')}
+                </span>
                 <span className="font-bold text-ink">
-                  Her ayın {selectedCreditCard.statementDay || 1}. günü
+                  {t('wealth.wallet.statementDayEditOption', {
+                    day: selectedCreditCard.statementDay || 1,
+                  })}
                 </span>
               </div>
             </div>
@@ -1035,7 +1088,7 @@ const Wallet = ({
             <div className="space-y-2.5">
               {getCreditCardPeriods(selectedCreditCard).length === 0 ? (
                 <div className="text-center py-6 text-ink/60 text-sm font-medium">
-                  Henüz bu kartta işlem yok.
+                  {t('wealth.wallet.noCardTx')}
                 </div>
               ) : (
                 getCreditCardPeriods(selectedCreditCard).map((period, index) => (
@@ -1047,13 +1100,16 @@ const Wallet = ({
                   >
                     <div className="flex justify-between items-center mb-1">
                       <span className="font-display text-sm font-bold text-ink">{period.label}</span>
-                      <span className="font-display text-sm font-bold px-2 py-0.5 rounded border border-ink bg-coral text-ink">
+                      <span className="font-display text-sm font-bold px-2 py-0.5 rounded border border-ink bg-coral text-ink tabular-nums">
                         {privacyMode ? '₺***' : formatTRY(period.total)}
                       </span>
                     </div>
-                    <div className="text-xs font-medium text-ink/70">
-                      {period.start.toLocaleDateString('tr-TR')} –{' '}
-                      {period.end.toLocaleDateString('tr-TR')} • {period.transactions.length} işlem
+                    <div className="text-xs font-medium text-ink/70 tabular-nums">
+                      {t('wealth.wallet.periodSummary', {
+                        start: period.start.toLocaleDateString(locale),
+                        end: period.end.toLocaleDateString(locale),
+                        count: period.transactions.length,
+                      })}
                     </div>
                   </div>
                 ))
@@ -1065,7 +1121,7 @@ const Wallet = ({
               onClick={() => setSelectedCreditCard(null)}
               className="nb-btn w-full py-2.5 bg-lime text-ink font-display"
             >
-              Kapat
+              {t('wealth.wallet.close')}
             </button>
           </div>
         </div>
@@ -1075,12 +1131,14 @@ const Wallet = ({
       {isAdding && (
         <form onSubmit={handleAddTransaction} className="nb-card p-5 space-y-3 overflow-hidden">
           <div className="flex items-center justify-between">
-            <h3 className="font-display text-lg font-bold text-ink">Yeni İşlem Ekle</h3>
+            <h3 className="font-display text-lg font-bold text-ink">
+              {t('wealth.wallet.newTxTitle')}
+            </h3>
             <button
               type="button"
               onClick={() => setIsAdding(false)}
               className="nb-btn p-1 bg-cream hover:bg-coral text-ink"
-              aria-label="Kapat"
+              aria-label={t('wealth.wallet.close')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -1094,7 +1152,7 @@ const Wallet = ({
                 type === 'income' ? 'bg-lime shadow-brutal-sm text-ink' : 'bg-cream text-ink/70'
               }`}
             >
-              Gelir
+              {t('wealth.wallet.income')}
             </button>
             <button
               type="button"
@@ -1103,7 +1161,7 @@ const Wallet = ({
                 type === 'expense' ? 'bg-coral shadow-brutal-sm text-ink' : 'bg-cream text-ink/70'
               }`}
             >
-              Gider
+              {t('wealth.wallet.expense')}
             </button>
             <button
               type="button"
@@ -1112,7 +1170,7 @@ const Wallet = ({
                 type === 'transfer' ? 'bg-sun shadow-brutal-sm text-ink' : 'bg-cream text-ink/70'
               }`}
             >
-              Transfer
+              {t('wealth.wallet.transfer')}
             </button>
           </div>
 
@@ -1121,37 +1179,41 @@ const Wallet = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-bold text-ink/75 block mb-1">
-                    {type === 'transfer' ? 'Gönderen Hesap' : 'Hesap'}
+                    {type === 'transfer'
+                      ? t('wealth.wallet.senderLabel')
+                      : t('wealth.wallet.accountLabel')}
                   </label>
                   <select
                     value={selectedAccountId}
                     onChange={(e) => setSelectedAccountId(e.target.value)}
                     className="nb-input w-full"
                   >
-                    <option value="">Seçiniz...</option>
+                    <option value="">{t('wealth.wallet.selectPlaceholder')}</option>
                     {accounts
                       .filter((acc) => (type === 'transfer' ? acc.type !== 'credit_card' : true))
                       .map((acc) => (
                         <option key={acc.id} value={acc.id}>
-                          {acc.name}
+                          {resolveAccountName(acc, t)}
                         </option>
                       ))}
                   </select>
                 </div>
                 {type === 'transfer' && (
                   <div>
-                    <label className="text-xs font-bold text-ink/75 block mb-1">Alıcı Hesap</label>
+                    <label className="text-xs font-bold text-ink/75 block mb-1">
+                      {t('wealth.wallet.receiverLabel')}
+                    </label>
                     <select
                       value={toAccountId}
                       onChange={(e) => setToAccountId(e.target.value)}
                       className="nb-input w-full"
                     >
-                      <option value="">Seçiniz...</option>
+                      <option value="">{t('wealth.wallet.selectPlaceholder')}</option>
                       {accounts
                         .filter((a) => a.id !== selectedAccountId && a.type !== 'credit_card')
                         .map((acc) => (
                           <option key={acc.id} value={acc.id}>
-                            {acc.name}
+                            {resolveAccountName(acc, t)}
                           </option>
                         ))}
                     </select>
@@ -1164,7 +1226,7 @@ const Wallet = ({
               <input
                 type="text"
                 inputMode="decimal"
-                placeholder="Tutar (TL)"
+                placeholder={t('wealth.wallet.amountTlPlaceholder')}
                 value={amount}
                 onChange={(e) => {
                   const val = e.target.value.replace(',', '.');
@@ -1190,17 +1252,17 @@ const Wallet = ({
                 <div className="p-3.5 bg-cream rounded-xl border-2 border-ink space-y-2.5">
                   <div>
                     <label className="text-xs font-bold text-ink/75 block mb-1">
-                      Taksit Sayısı
+                      {t('wealth.wallet.installmentLabel')}
                     </label>
                     <select
                       value={installmentCount}
                       onChange={(e) => setInstallmentCount(e.target.value)}
                       className="nb-input w-full"
                     >
-                      <option value="1">Tek Çekim</option>
+                      <option value="1">{t('wealth.wallet.singlePayment')}</option>
                       {[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => (
                         <option key={n} value={n}>
-                          {n} Taksit
+                          {t('wealth.wallet.installmentOption', { count: n })}
                         </option>
                       ))}
                     </select>
@@ -1215,7 +1277,9 @@ const Wallet = ({
                           onChange={(e) => setUseInterest(e.target.checked)}
                           className="w-4 h-4 accent-ink"
                         />
-                        <span className="text-xs font-semibold text-ink">Vade farklı</span>
+                        <span className="text-xs font-semibold text-ink">
+                          {t('wealth.wallet.interestCheckbox')}
+                        </span>
                       </label>
 
                       {useInterest && (
@@ -1223,7 +1287,7 @@ const Wallet = ({
                           type="number"
                           min="0.01"
                           step="0.01"
-                          placeholder="Vade farklı toplam tutar (₺)"
+                          placeholder={t('wealth.wallet.interestTotalPlaceholder')}
                           value={totalWithInterest}
                           onChange={(e) => setTotalWithInterest(e.target.value)}
                           className="nb-input w-full"
@@ -1231,7 +1295,7 @@ const Wallet = ({
                       )}
 
                       {amount && (
-                        <div className="text-xs bg-card border-2 border-ink p-2.5 rounded-xl space-y-1">
+                        <div className="text-xs bg-card border-2 border-ink p-2.5 rounded-xl space-y-1 tabular-nums">
                           {(() => {
                             const total =
                               useInterest && totalWithInterest
@@ -1241,18 +1305,22 @@ const Wallet = ({
                             return (
                               <>
                                 <div className="flex justify-between">
-                                  <span className="text-ink/75 font-medium">Taksit tutarı:</span>
+                                  <span className="text-ink/75 font-medium">
+                                    {t('wealth.wallet.installmentAmountLabel')}
+                                  </span>
                                   <span className="font-bold text-ink">{formatTRY(per)}</span>
                                 </div>
                                 <div className="flex justify-between">
-                                  <span className="text-ink/75 font-medium">Toplam:</span>
+                                  <span className="text-ink/75 font-medium">
+                                    {t('wealth.wallet.totalLabel')}
+                                  </span>
                                   <span className="font-bold text-ink">{formatTRY(total)}</span>
                                 </div>
                                 {useInterest &&
                                   totalWithInterest &&
                                   Number(totalWithInterest) > Number(amount) && (
                                     <div className="flex justify-between font-bold text-ink">
-                                      <span>Vade farkı:</span>
+                                      <span>{t('wealth.wallet.interestDiffLabel')}</span>
                                       <span>
                                         {formatTRY(Number(totalWithInterest) - Number(amount))}
                                       </span>
@@ -1286,9 +1354,11 @@ const Wallet = ({
                         className="w-4 h-4 accent-ink shrink-0"
                       />
                       <div className="flex-1">
-                        <div className="text-xs font-bold text-ink">Önceki ekstreye dahil et</div>
+                        <div className="text-xs font-bold text-ink">
+                          {t('wealth.wallet.includePrevTitle')}
+                        </div>
                         <div className="text-[11px] text-ink/70">
-                          Kesim sonrası borç ödenmeden gelen kazanım ve iadeler için
+                          {t('wealth.wallet.includePrevDesc')}
                         </div>
                       </div>
                     </label>
@@ -1304,9 +1374,11 @@ const Wallet = ({
                       className="w-4 h-4 accent-ink shrink-0"
                     />
                     <div className="flex-1">
-                      <div className="text-xs font-bold text-ink">Sonraki ekstreye dahil et</div>
+                      <div className="text-xs font-bold text-ink">
+                        {t('wealth.wallet.postponeNextTitle')}
+                      </div>
                       <div className="text-[11px] text-ink/70">
-                        Provizyonda sarkan veya kesim saatinden sonra yapılan harcamalar için
+                        {t('wealth.wallet.postponeNextDesc')}
                       </div>
                     </div>
                   </label>
@@ -1315,7 +1387,7 @@ const Wallet = ({
 
             <input
               type="text"
-              placeholder="Açıklama"
+              placeholder={t('wealth.wallet.descriptionPlaceholder')}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               className="nb-input w-full"
@@ -1329,12 +1401,12 @@ const Wallet = ({
                   className="nb-input w-full appearance-none pr-9"
                   required
                 >
-                  <option value="">Kategori Seçiniz...</option>
+                  <option value="">{t('wealth.wallet.categoryPlaceholder')}</option>
                   {availableCategories.map((cat) => (
-                    <optgroup key={cat.id} label={cat.name}>
+                    <optgroup key={cat.id} label={getCategoryName(cat, lang)}>
                       {cat.subcategories.map((sub) => (
                         <option key={`${cat.id}-${sub}`} value={sub}>
-                          {sub}
+                          {getSubcategoryName(sub, lang)}
                         </option>
                       ))}
                     </optgroup>
@@ -1347,7 +1419,7 @@ const Wallet = ({
             )}
 
             <button type="submit" className="nb-btn w-full py-2.5 bg-lime text-ink font-display">
-              Kaydet
+              {t('wealth.wallet.save')}
             </button>
           </div>
         </form>
@@ -1360,12 +1432,14 @@ const Wallet = ({
             onSubmit={handleSaveTransaction}
             className="nb-card p-6 w-full max-w-sm max-h-[88vh] overflow-y-auto space-y-3"
           >
-            <h3 className="font-display text-lg font-bold text-ink">İşlemi Düzenle</h3>
+            <h3 className="font-display text-lg font-bold text-ink">
+              {t('wealth.wallet.editTxTitle')}
+            </h3>
             <div className="grid grid-cols-3 gap-2">
               {[
-                { id: 'income', label: 'Gelir', active: 'bg-lime' },
-                { id: 'expense', label: 'Gider', active: 'bg-coral' },
-                { id: 'transfer', label: 'Transfer', active: 'bg-sun' },
+                { id: 'income', labelKey: 'wealth.wallet.income', active: 'bg-lime' },
+                { id: 'expense', labelKey: 'wealth.wallet.expense', active: 'bg-coral' },
+                { id: 'transfer', labelKey: 'wealth.wallet.transfer', active: 'bg-sun' },
               ].map((item) => (
                 <button
                   key={item.id}
@@ -1377,14 +1451,14 @@ const Wallet = ({
                       : 'bg-cream text-ink/70'
                   }`}
                 >
-                  {item.label}
+                  {t(item.labelKey)}
                 </button>
               ))}
             </div>
 
             <input
               type="number"
-              placeholder="Tutar"
+              placeholder={t('wealth.wallet.amountPlaceholder')}
               value={editingTransaction.amount}
               onChange={(e) =>
                 setEditingTransaction({ ...editingTransaction, amount: e.target.value })
@@ -1401,7 +1475,7 @@ const Wallet = ({
                 <div className="p-3 bg-cream rounded-xl border-2 border-ink space-y-2.5">
                   <div>
                     <label className="text-xs font-bold text-ink/75 block mb-1">
-                      Taksit Sayısı
+                      {t('wealth.wallet.installmentLabel')}
                     </label>
                     <select
                       value={editingTransaction.installmentCount || 1}
@@ -1413,10 +1487,10 @@ const Wallet = ({
                       }
                       className="nb-input w-full"
                     >
-                      <option value="1">Tek Çekim</option>
+                      <option value="1">{t('wealth.wallet.singlePayment')}</option>
                       {[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => (
                         <option key={n} value={n}>
-                          {n} Taksit
+                          {t('wealth.wallet.installmentOption', { count: n })}
                         </option>
                       ))}
                     </select>
@@ -1436,7 +1510,9 @@ const Wallet = ({
                           }
                           className="w-4 h-4 accent-ink"
                         />
-                        <span className="text-xs font-semibold text-ink">Vade farklı</span>
+                        <span className="text-xs font-semibold text-ink">
+                          {t('wealth.wallet.interestCheckbox')}
+                        </span>
                       </label>
 
                       {editingTransaction.useInterest && (
@@ -1444,7 +1520,7 @@ const Wallet = ({
                           type="number"
                           min="0.01"
                           step="0.01"
-                          placeholder="Vade farklı toplam tutar (₺)"
+                          placeholder={t('wealth.wallet.interestTotalPlaceholder')}
                           value={editingTransaction.totalWithInterest || ''}
                           onChange={(e) =>
                             setEditingTransaction({
@@ -1457,7 +1533,7 @@ const Wallet = ({
                       )}
 
                       {editingTransaction.amount && (
-                        <div className="text-xs bg-card border-2 border-ink p-2.5 rounded-xl space-y-1">
+                        <div className="text-xs bg-card border-2 border-ink p-2.5 rounded-xl space-y-1 tabular-nums">
                           {(() => {
                             const total =
                               editingTransaction.useInterest && editingTransaction.totalWithInterest
@@ -1470,11 +1546,15 @@ const Wallet = ({
                             return (
                               <>
                                 <div className="flex justify-between">
-                                  <span className="text-ink/75 font-medium">Taksit tutarı:</span>
+                                  <span className="text-ink/75 font-medium">
+                                    {t('wealth.wallet.installmentAmountLabel')}
+                                  </span>
                                   <span className="font-bold text-ink">{formatTRY(per)}</span>
                                 </div>
                                 <div className="flex justify-between">
-                                  <span className="text-ink/75 font-medium">Toplam:</span>
+                                  <span className="text-ink/75 font-medium">
+                                    {t('wealth.wallet.totalLabel')}
+                                  </span>
                                   <span className="font-bold text-ink">{formatTRY(total)}</span>
                                 </div>
                               </>
@@ -1508,7 +1588,9 @@ const Wallet = ({
                         className="w-4 h-4 accent-ink shrink-0"
                       />
                       <div className="flex-1">
-                        <div className="text-xs font-bold text-ink">Önceki ekstreye dahil et</div>
+                        <div className="text-xs font-bold text-ink">
+                          {t('wealth.wallet.includePrevTitle')}
+                        </div>
                       </div>
                     </label>
                   )}
@@ -1526,7 +1608,9 @@ const Wallet = ({
                       className="w-4 h-4 accent-ink shrink-0"
                     />
                     <div className="flex-1">
-                      <div className="text-xs font-bold text-ink">Sonraki ekstreye dahil et</div>
+                      <div className="text-xs font-bold text-ink">
+                        {t('wealth.wallet.postponeNextTitle')}
+                      </div>
                     </div>
                   </label>
                 </div>
@@ -1543,7 +1627,7 @@ const Wallet = ({
             />
             <input
               type="text"
-              placeholder="Açıklama"
+              placeholder={t('wealth.wallet.descriptionPlaceholder')}
               value={editingTransaction.description}
               onChange={(e) =>
                 setEditingTransaction({ ...editingTransaction, description: e.target.value })
@@ -1558,14 +1642,14 @@ const Wallet = ({
                 }
                 className="nb-input w-full"
               >
-                <option value="">Kategori Seçiniz...</option>
+                <option value="">{t('wealth.wallet.categoryPlaceholder')}</option>
                 {categories
                   .filter((c) => c.type === editingTransaction.type)
                   .map((cat) => (
-                    <optgroup key={cat.id} label={cat.name}>
+                    <optgroup key={cat.id} label={getCategoryName(cat, lang)}>
                       {cat.subcategories.map((sub) => (
                         <option key={`${cat.id}-${sub}`} value={sub}>
-                          {sub}
+                          {getSubcategoryName(sub, lang)}
                         </option>
                       ))}
                     </optgroup>
@@ -1576,7 +1660,9 @@ const Wallet = ({
             <div className="space-y-2">
               <div>
                 <label className="text-xs font-bold text-ink/75 block mb-1">
-                  {editingTransaction.type === 'transfer' ? 'Gönderen Hesap' : 'Hesap'}
+                  {editingTransaction.type === 'transfer'
+                    ? t('wealth.wallet.senderLabel')
+                    : t('wealth.wallet.accountLabel')}
                 </label>
                 <select
                   value={editingTransaction.accountId || ''}
@@ -1585,21 +1671,23 @@ const Wallet = ({
                   }
                   className="nb-input w-full"
                 >
-                  <option value="">Seçiniz...</option>
+                  <option value="">{t('wealth.wallet.selectPlaceholder')}</option>
                   {accounts
                     .filter((acc) =>
                       editingTransaction.type === 'transfer' ? acc.type !== 'credit_card' : true
                     )
                     .map((acc) => (
                       <option key={acc.id} value={acc.id}>
-                        {acc.name}
+                        {resolveAccountName(acc, t)}
                       </option>
                     ))}
                 </select>
               </div>
               {editingTransaction.type === 'transfer' && (
                 <div>
-                  <label className="text-xs font-bold text-ink/75 block mb-1">Alıcı Hesap</label>
+                  <label className="text-xs font-bold text-ink/75 block mb-1">
+                    {t('wealth.wallet.receiverLabel')}
+                  </label>
                   <select
                     value={editingTransaction.toAccountId || ''}
                     onChange={(e) =>
@@ -1607,14 +1695,14 @@ const Wallet = ({
                     }
                     className="nb-input w-full"
                   >
-                    <option value="">Seçiniz...</option>
+                    <option value="">{t('wealth.wallet.selectPlaceholder')}</option>
                     {accounts
                       .filter(
                         (a) => a.id !== editingTransaction.accountId && a.type !== 'credit_card'
                       )
                       .map((acc) => (
                         <option key={acc.id} value={acc.id}>
-                          {acc.name}
+                          {resolveAccountName(acc, t)}
                         </option>
                       ))}
                   </select>
@@ -1628,10 +1716,10 @@ const Wallet = ({
                 onClick={() => setEditingTransaction(null)}
                 className="nb-btn flex-1 py-2.5 bg-cream text-ink"
               >
-                İptal
+                {t('wealth.wallet.cancel')}
               </button>
               <button type="submit" className="nb-btn flex-1 py-2.5 bg-lime text-ink">
-                Kaydet
+                {t('wealth.wallet.save')}
               </button>
             </div>
           </form>
@@ -1641,14 +1729,16 @@ const Wallet = ({
       {/* Journal Transactions List */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-lg font-bold text-ink">Son İşlemler</h2>
+          <h2 className="font-display text-lg font-bold text-ink">
+            {t('wealth.wallet.recentTitle')}
+          </h2>
           {safeTransactions.length > 0 && (
             <button
               type="button"
               onClick={() => setShowAllTransactions(true)}
               className="nb-btn px-3 py-1.5 text-xs bg-card hover:bg-sun text-ink"
             >
-              Tümünü Gör ({safeTransactions.length})
+              {t('wealth.wallet.viewAll', { count: safeTransactions.length })}
             </button>
           )}
         </div>
@@ -1656,8 +1746,8 @@ const Wallet = ({
         {safeTransactions.length === 0 ? (
           <EmptyState
             icon={ReceiptText}
-            title="Henüz İşlem Kaydı Yok"
-            description="Gelir, gider veya transfer ekleyerek harcama günlüğünü tutmaya başlayabilirsin."
+            title={t('wealth.wallet.emptyTxTitle')}
+            description={t('wealth.wallet.emptyTxDesc')}
             action={
               <button
                 type="button"
@@ -1665,7 +1755,7 @@ const Wallet = ({
                 className="nb-btn inline-flex items-center gap-1.5 px-4 py-2 bg-lime text-sm text-ink"
               >
                 <Plus className="w-4 h-4" />
-                <span>İşlem Ekle</span>
+                <span>{t('wealth.wallet.addTx')}</span>
               </button>
             }
           />
@@ -1674,16 +1764,19 @@ const Wallet = ({
             {[...safeTransactions]
               .sort((a, b) => new Date(b.date) - new Date(a.date))
               .slice(0, 5)
-              .map((t) => (
+              .map((tx) => (
                 <TransactionJournalRow
-                  key={t.id}
-                  transaction={t}
+                  key={tx.id}
+                  transaction={tx}
                   accounts={accounts}
                   categories={categories}
                   privacyMode={privacyMode}
                   showDate={true}
                   onEdit={handleEditTransaction}
                   onDelete={onDeleteTransaction}
+                  lang={lang}
+                  locale={locale}
+                  t={t}
                 />
               ))}
 
@@ -1693,7 +1786,7 @@ const Wallet = ({
                 onClick={() => setShowAllTransactions(true)}
                 className="nb-btn w-full py-3 bg-card hover:bg-sun text-ink text-sm font-display"
               >
-                Daha fazla göster ({safeTransactions.length - 5} işlem daha)
+                {t('wealth.wallet.showMore', { count: safeTransactions.length - 5 })}
               </button>
             )}
           </div>
@@ -1709,7 +1802,9 @@ const Wallet = ({
           />
           <div className="relative nb-card w-full sm:max-w-xl h-[88vh] flex flex-col rounded-b-none sm:rounded-2xl overflow-hidden">
             <div className="flex items-center justify-between p-4 border-b-2 border-ink bg-sun">
-              <h2 className="font-display text-lg font-bold text-ink">Tüm İşlemler</h2>
+              <h2 className="font-display text-lg font-bold text-ink">
+                {t('wealth.wallet.allTxTitle')}
+              </h2>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -1719,7 +1814,7 @@ const Wallet = ({
                   }`}
                 >
                   <Search className="w-3.5 h-3.5" />
-                  <span>Ara</span>
+                  <span>{t('wealth.wallet.search')}</span>
                 </button>
                 <button
                   type="button"
@@ -1729,13 +1824,13 @@ const Wallet = ({
                   }`}
                 >
                   <Filter className="w-3.5 h-3.5" />
-                  <span>Filtre</span>
+                  <span>{t('wealth.wallet.filter')}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowAllTransactions(false)}
                   className="nb-btn p-1.5 bg-card hover:bg-coral text-ink"
-                  aria-label="Kapat"
+                  aria-label={t('wealth.wallet.close')}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1749,7 +1844,7 @@ const Wallet = ({
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink/60" />
                     <input
                       type="text"
-                      placeholder="Açıklamalarda ara..."
+                      placeholder={t('wealth.wallet.searchPlaceholder')}
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       className="nb-input w-full pl-9"
@@ -1763,31 +1858,35 @@ const Wallet = ({
                 <div className="nb-card-sm p-4 bg-card space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="text-xs font-bold text-ink/75 block mb-1">Kategori</label>
+                      <label className="text-xs font-bold text-ink/75 block mb-1">
+                        {t('wealth.wallet.categoryLabel')}
+                      </label>
                       <select
                         value={filterCategory}
                         onChange={(e) => setFilterCategory(e.target.value)}
                         className="nb-input w-full"
                       >
-                        <option value="">Tüm Kategoriler</option>
+                        <option value="">{t('wealth.wallet.allCategories')}</option>
                         {categories.map((cat) => (
                           <option key={cat.id} value={cat.id}>
-                            {cat.name}
+                            {getCategoryName(cat, lang)}
                           </option>
                         ))}
                       </select>
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-ink/75 block mb-1">Hesap</label>
+                      <label className="text-xs font-bold text-ink/75 block mb-1">
+                        {t('wealth.wallet.accountFilterLabel')}
+                      </label>
                       <select
                         value={filterAccount}
                         onChange={(e) => setFilterAccount(e.target.value)}
                         className="nb-input w-full"
                       >
-                        <option value="">Tüm Hesaplar</option>
+                        <option value="">{t('wealth.wallet.allAccounts')}</option>
                         {accounts.map((acc) => (
                           <option key={acc.id} value={acc.id}>
-                            {acc.name}
+                            {resolveAccountName(acc, t)}
                           </option>
                         ))}
                       </select>
@@ -1796,7 +1895,9 @@ const Wallet = ({
 
                   <div className="grid grid-cols-2 gap-2">
                     <div className="min-w-0">
-                      <label className="text-xs font-bold text-ink/75 block mb-1">Başlangıç</label>
+                      <label className="text-xs font-bold text-ink/75 block mb-1">
+                        {t('wealth.wallet.startDate')}
+                      </label>
                       <input
                         type="date"
                         value={filterStartDate}
@@ -1805,7 +1906,9 @@ const Wallet = ({
                       />
                     </div>
                     <div className="min-w-0">
-                      <label className="text-xs font-bold text-ink/75 block mb-1">Bitiş</label>
+                      <label className="text-xs font-bold text-ink/75 block mb-1">
+                        {t('wealth.wallet.endDate')}
+                      </label>
                       <input
                         type="date"
                         value={filterEndDate}
@@ -1821,33 +1924,38 @@ const Wallet = ({
                       onClick={clearFilters}
                       className="nb-btn w-full py-2 text-xs bg-coral text-ink"
                     >
-                      Filtreleri Temizle
+                      {t('wealth.wallet.clearFilters')}
                     </button>
                   )}
 
-                  <div className="text-xs font-semibold text-ink/65 text-center">
-                    {filteredTransactions.length} / {safeTransactions.length} işlem gösteriliyor
+                  <div className="text-xs font-semibold text-ink/65 text-center tabular-nums">
+                    {t('wealth.wallet.showingCount', {
+                      shown: filteredTransactions.length,
+                      total: safeTransactions.length,
+                    })}
                   </div>
                 </div>
               )}
 
               {filteredTransactions.length === 0 ? (
                 <div className="text-center py-10 text-ink/60 text-sm font-medium">
-                  {hasActiveFilters ? 'Filtreye uygun işlem bulunamadı.' : 'Henüz işlem yok.'}
+                  {hasActiveFilters
+                    ? t('wealth.wallet.noFilteredTx')
+                    : t('wealth.wallet.noTxYet')}
                 </div>
               ) : (
                 (() => {
                   const groupedTxs = {};
                   [...filteredTransactions]
                     .sort((a, b) => new Date(b.date) - new Date(a.date))
-                    .forEach((t) => {
-                      const dateStr = new Date(t.date).toLocaleDateString('tr-TR', {
+                    .forEach((tx) => {
+                      const dateStr = new Date(tx.date).toLocaleDateString(locale, {
                         day: 'numeric',
                         month: 'long',
                         year: 'numeric',
                       });
                       if (!groupedTxs[dateStr]) groupedTxs[dateStr] = [];
-                      groupedTxs[dateStr].push(t);
+                      groupedTxs[dateStr].push(tx);
                     });
 
                   return Object.entries(groupedTxs).map(([dateLabel, txs]) => (
@@ -1857,19 +1965,22 @@ const Wallet = ({
                           {dateLabel}
                         </h4>
                       </div>
-                      {txs.map((t) => (
+                      {txs.map((tx) => (
                         <TransactionJournalRow
-                          key={t.id}
-                          transaction={t}
+                          key={tx.id}
+                          transaction={tx}
                           accounts={accounts}
                           categories={categories}
                           privacyMode={privacyMode}
                           showDate={false}
-                          onEdit={(tx) => {
+                          onEdit={(item) => {
                             setShowAllTransactions(false);
-                            handleEditTransaction(tx);
+                            handleEditTransaction(item);
                           }}
                           onDelete={onDeleteTransaction}
+                          lang={lang}
+                          locale={locale}
+                          t={t}
                         />
                       ))}
                     </div>

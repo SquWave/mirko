@@ -41,9 +41,9 @@ import {
   clampWaterGoal,
 } from './data/healthData';
 import { RpgProvider, useRpg } from './rpg/RpgContext';
-import { RPG_STAT_META, formatLevelDative } from './rpg/rpgConfig';
 import { toLocalDateKey } from './rpg/rpgDemoData';
 import { hasSeededRpgStore } from './rpg/rpgStorage';
+import { LanguageProvider, useLanguage } from './i18n/LanguageContext';
 import { MEDIA } from './data/media';
 import { formatCurrency } from './utils/formatters';
 import { fireCelebrationConfetti } from './utils/celebration';
@@ -51,11 +51,11 @@ import { unlockFocusChimeAudio, playFocusChime } from './utils/sound';
 import CelebrationToast from './components/common/CelebrationToast';
 
 const NAV_ITEMS = [
-  { id: 'hub', label: 'Bugün', icon: Home },
-  { id: 'wealth', label: 'Finans', icon: Wallet },
-  { id: 'health', label: 'Sağlık', icon: HeartPulse },
-  { id: 'knowledge', label: 'Bilgi', icon: BookOpen },
-  { id: 'profile', label: 'Profil', icon: User },
+  { id: 'hub', labelKey: 'nav.hub', icon: Home },
+  { id: 'wealth', labelKey: 'nav.wealth', icon: Wallet },
+  { id: 'health', labelKey: 'nav.health', icon: HeartPulse },
+  { id: 'knowledge', labelKey: 'nav.knowledge', icon: BookOpen },
+  { id: 'profile', labelKey: 'nav.profile', icon: User },
 ];
 
 const VALID_TABS = new Set(NAV_ITEMS.map((item) => item.id));
@@ -148,6 +148,7 @@ const ensureInitialBudgetSeed = (initialCategories) => {
 };
 
 const AppShell = ({ initialCategories }) => {
+  const { lang, toggleLang, t } = useLanguage();
   const [activeTab, setActiveTab] = useState(readTabFromHash);
   const [privacyMode, setPrivacyMode] = useState(false);
   const [toast, setToast] = useState(null);
@@ -236,53 +237,40 @@ const AppShell = ({ initialCategories }) => {
     return () => clearTimeout(toastTimerRef.current);
   }, []);
 
-  const handleActionFeedback = useCallback((result, { showXpToast = true } = {}) => {
-    if (!result) return;
-
-    const isCelebration = result.leveledUp || result.unlockedBadges.length > 0;
-    if (!isCelebration && !showXpToast) return;
-
+  const showSystemToast = useCallback((payload, durationMs = 3200) => {
     toastIdRef.current += 1;
     const toastId = toastIdRef.current;
-
-    if (isCelebration) {
-      fireCelebrationConfetti();
-    }
-
-    const categoryMeta = RPG_STAT_META[result.activity.category] || RPG_STAT_META.wealth;
-    const badgeNames = result.unlockedBadges.map((b) => b.title).join(', ');
-    const toastTitle = result.leveledUp
-      ? `Seviye ${formatLevelDative(result.newLevel)} Ulaştın!`
-      : result.unlockedBadges.length > 0
-        ? 'Yeni Rozet Kazandın!'
-        : `+${result.activity.xp} ${categoryMeta.label} XP`;
-    const toastSubtitle =
-      result.leveledUp && badgeNames
-        ? `+${result.activity.xp} XP kazandın ve yeni rozet açtın.`
-        : result.leveledUp
-          ? `${result.activity.title} ile seviye atladın (+${result.activity.xp} XP).`
-          : result.unlockedBadges.length > 0
-            ? `${result.activity.title} tamamlandı (+${result.activity.xp} XP).`
-            : result.activity.description || result.activity.title;
-
     clearTimeout(toastTimerRef.current);
-    setToast({
-      id: toastId,
-      leveledUp: result.leveledUp,
-      category: result.activity.category,
-      variant: isCelebration ? 'celebration' : 'card',
-      title: toastTitle,
-      subtitle: toastSubtitle,
-      badges: result.unlockedBadges,
-    });
-
-    toastTimerRef.current = setTimeout(
-      () => {
-        setToast((current) => (current && current.id === toastId ? null : current));
-      },
-      isCelebration ? 5000 : 3200
-    );
+    setToast({ id: toastId, ...payload });
+    toastTimerRef.current = setTimeout(() => {
+      setToast((current) => (current && current.id === toastId ? null : current));
+    }, durationMs);
   }, []);
+
+  const handleActionFeedback = useCallback(
+    (result, { showXpToast = true } = {}) => {
+      if (!result) return;
+
+      const isCelebration = result.leveledUp || result.unlockedBadges.length > 0;
+      if (!isCelebration && !showXpToast) return;
+
+      if (isCelebration) {
+        fireCelebrationConfetti();
+      }
+
+      showSystemToast(
+        {
+          kind: 'action',
+          activity: result.activity,
+          leveledUp: result.leveledUp,
+          newLevel: result.newLevel,
+          badges: result.unlockedBadges,
+        },
+        isCelebration ? 5000 : 3200
+      );
+    },
+    [showSystemToast]
+  );
 
   const handleAddTransactionWithRpg = useCallback(
     async (tx) => {
@@ -290,8 +278,12 @@ const AppShell = ({ initialCategories }) => {
 
       if (tx && (tx.type === 'income' || tx.type === 'expense')) {
         const sign = tx.type === 'income' ? '+' : '-';
-        const label = tx.description || tx.category || (tx.type === 'income' ? 'Gelir' : 'Gider');
-        const amountText = `${sign}${formatCurrency(Number(tx.amount) || 0)}`;
+        const hasDesc = Boolean(tx.description);
+        const label = hasDesc
+          ? tx.description
+          : tx.category || (tx.type === 'income' ? 'Gelir' : 'Gider');
+        const numericAmount = Number(tx.amount) || 0;
+        const amountText = `${sign}${formatCurrency(numericAmount)}`;
 
         const result = logAction({
           category: 'wealth',
@@ -300,6 +292,13 @@ const AppShell = ({ initialCategories }) => {
           xp: 20,
           source: 'wealth_transaction',
           sourceId: created?.id ?? tx.id,
+          demoKey: tx.type === 'income' ? 'wealth_income' : 'wealth_expense',
+          demoParams: {
+            label,
+            sign,
+            rawAmount: numericAmount,
+            ...(hasDesc ? {} : { rawLabelCategory: tx.category || (tx.type === 'income' ? 'Gelir' : 'Gider') }),
+          },
         });
 
         handleActionFeedback(result, { showXpToast: true });
@@ -335,24 +334,21 @@ const AppShell = ({ initialCategories }) => {
 
       await updateSavingsGoal({ ...goal, currentAmount: nextCurrent });
 
+      const goalDemoKey =
+        goal.demoKey ||
+        (['goal_emergency', 'goal_summer_trip', 'goal_headphones'].includes(goal.id)
+          ? goal.id
+          : null);
+
       if (appliedAmount < MIN_SAVINGS_XP_CONTRIBUTION) {
-        toastIdRef.current += 1;
-        const toastId = toastIdRef.current;
-        clearTimeout(toastTimerRef.current);
-        setToast({
-          id: toastId,
-          leveledUp: false,
-          category: 'wealth',
-          variant: 'card',
-          title: `+${formatCurrency(appliedAmount)} Eklendi`,
-          subtitle: completedNow
-            ? `${goal.name} tamamlandı! (+30 XP için en az ${formatCurrency(MIN_SAVINGS_XP_CONTRIBUTION)} katkı gerekli.)`
-            : `+30 Finans XP için en az ${formatCurrency(MIN_SAVINGS_XP_CONTRIBUTION)} katkı gerekli.`,
-          badges: [],
+        showSystemToast({
+          kind: 'savings_min',
+          rawAmount: appliedAmount,
+          rawMin: MIN_SAVINGS_XP_CONTRIBUTION,
+          name: goal.name,
+          goalDemoKey,
+          completedNow,
         });
-        toastTimerRef.current = setTimeout(() => {
-          setToast((current) => (current && current.id === toastId ? null : current));
-        }, 3200);
         return;
       }
 
@@ -363,11 +359,17 @@ const AppShell = ({ initialCategories }) => {
         xp: 30,
         source: 'savings_goal',
         sourceId: goal.id,
+        demoKey: completedNow ? 'goal_completed' : 'goal_contribution',
+        demoParams: {
+          goal: goal.name,
+          goalDemoKey,
+          rawAmount: appliedAmount,
+        },
       });
 
       handleActionFeedback(result, { showXpToast: true });
     },
-    [updateSavingsGoal, logAction, handleActionFeedback]
+    [updateSavingsGoal, logAction, handleActionFeedback, showSystemToast]
   );
 
   const handleDeleteSavingsGoal = useCallback(
@@ -419,6 +421,7 @@ const AppShell = ({ initialCategories }) => {
       description: 'Günlük harcama özeti gözden geçirildi',
       xp: 25,
       source: 'hub_quick_action',
+      demoKey: 'quick_budget_check',
     });
 
     return result;
@@ -439,21 +442,7 @@ const AppShell = ({ initialCategories }) => {
 
       if (!canAwardXp) {
         if (showXpToast) {
-          toastIdRef.current += 1;
-          const toastId = toastIdRef.current;
-          clearTimeout(toastTimerRef.current);
-          setToast({
-            id: toastId,
-            leveledUp: false,
-            category: 'health',
-            variant: 'card',
-            title: `+${ml} ml Su Kaydedildi`,
-            subtitle: 'Günlük su hedefin tamamlandığı için ek XP verilmedi.',
-            badges: [],
-          });
-          toastTimerRef.current = setTimeout(() => {
-            setToast((current) => (current && current.id === toastId ? null : current));
-          }, 3200);
+          showSystemToast({ kind: 'water_goal_done', ml });
         }
         return { result: null, xpAwarded: false };
       }
@@ -465,6 +454,8 @@ const AppShell = ({ initialCategories }) => {
         xp: 20,
         source: 'health_water',
         sourceId: waterEntry.id,
+        demoKey: 'quick_water_log',
+        demoParams: { amount: ml },
       });
 
       if (showXpToast) {
@@ -472,7 +463,7 @@ const AppShell = ({ initialCategories }) => {
       }
       return { result, xpAwarded: true };
     },
-    [todayWaterMl, waterGoalMl, appendWaterEntry, logAction, handleActionFeedback]
+    [todayWaterMl, waterGoalMl, appendWaterEntry, logAction, handleActionFeedback, showSystemToast]
   );
 
   const handleLogSleep = useCallback(
@@ -501,6 +492,8 @@ const AppShell = ({ initialCategories }) => {
         xp: 25,
         source: 'health_sleep',
         sourceId: entry.id,
+        demoKey: note ? 'sleep_log_note' : 'sleep_log',
+        demoParams: note ? { hours: safeHours, note } : { hours: safeHours },
       });
 
       handleActionFeedback(result, { showXpToast: true });
@@ -524,12 +517,13 @@ const AppShell = ({ initialCategories }) => {
       const nowIso = new Date().toISOString();
       const isNutrition = tag === 'nutrition';
       const tagLabel = HEALTH_TAG_MAP[tag]?.label || 'Aktivite';
+      const mealKey = mealType || 'snack';
       const entry = {
         id: createRecordId('hact'),
         tag,
         title,
         ...(isNutrition
-          ? { mealType: mealType || 'Ara Öğün' }
+          ? { mealType: mealKey }
           : { durationMin: Number(durationMin) || 0 }),
         note: note || '',
         dateKey: toLocalDateKey(nowIso),
@@ -551,6 +545,10 @@ const AppShell = ({ initialCategories }) => {
         xp: 30,
         source: 'health_activity',
         sourceId: entry.id,
+        demoKey: isNutrition ? 'health_nutrition' : 'health_exercise',
+        demoParams: isNutrition
+          ? { mealKey, description: title }
+          : { activity: title, duration: entry.durationMin },
       });
 
       handleActionFeedback(result, { showXpToast: true });
@@ -582,21 +580,7 @@ const AppShell = ({ initialCategories }) => {
         playFocusChime();
       }
       if (preset.isBreak) {
-        toastIdRef.current += 1;
-        const toastId = toastIdRef.current;
-        clearTimeout(toastTimerRef.current);
-        setToast({
-          id: toastId,
-          leveledUp: false,
-          category: 'health',
-          variant: 'card',
-          title: 'Mola Tamamlandı',
-          subtitle: 'Kısa dinlenme bitti. Yeni odak bloğuna hazırsın.',
-          badges: [],
-        });
-        toastTimerRef.current = setTimeout(() => {
-          setToast((current) => (current && current.id === toastId ? null : current));
-        }, 3200);
+        showSystemToast({ kind: 'break_done' });
         return;
       }
 
@@ -624,11 +608,15 @@ const AppShell = ({ initialCategories }) => {
         xp: preset.xp || 35,
         source: 'knowledge_focus',
         sourceId: entry.id,
+        demoKey: topic ? 'focus_session' : 'focus_session_untitled',
+        demoParams: topic
+          ? { minutes: preset.minutes, topic }
+          : { minutes: preset.minutes },
       });
 
       handleActionFeedback(result, { showXpToast: true });
     },
-    [logAction, handleActionFeedback]
+    [logAction, handleActionFeedback, showSystemToast]
   );
 
   const handleDeleteFocusSession = useCallback(
@@ -646,17 +634,18 @@ const AppShell = ({ initialCategories }) => {
     ({ tag, title, amountValue, amountUnit }) => {
       const nowIso = new Date().toISOString();
       const tagLabel = LEARNING_TAG_MAP[tag]?.label || 'Öğrenme';
-      const minutesEquivalent =
-        amountUnit === 'sayfa'
-          ? Math.max(1, Math.round(amountValue * 1.5))
-          : amountValue;
+      const isPages = amountUnit === 'pages' || amountUnit === 'sayfa';
+      const unitKey = isPages ? 'pages' : 'minutes';
+      const minutesEquivalent = isPages
+        ? Math.max(1, Math.round(amountValue * 1.5))
+        : amountValue;
 
       const entry = {
         id: createRecordId('learn'),
         tag,
         title,
         amountValue,
-        amountUnit,
+        amountUnit: unitKey,
         minutesEquivalent,
         dateKey: toLocalDateKey(nowIso),
         timestamp: nowIso,
@@ -669,10 +658,12 @@ const AppShell = ({ initialCategories }) => {
       const result = logAction({
         category: 'knowledge',
         title: tagLabel,
-        description: `${title} (${amountValue} ${amountUnit})`,
+        description: `${title} (${amountValue} ${unitKey})`,
         xp: 25,
         source: 'knowledge_log',
         sourceId: entry.id,
+        demoKey: 'learning_log',
+        demoParams: { tagKey: tag, entryTitle: title, amount: amountValue, unitKey },
       });
 
       handleActionFeedback(result, { showXpToast: true });
@@ -806,8 +797,8 @@ const AppShell = ({ initialCategories }) => {
     setFocusSecondsLeft(FOCUS_PRESETS[0].minutes * 60);
     setFocusTopic('');
     setWidgets(DEFAULT_DEMO_WIDGETS);
-    dismissToast();
     loadDemoRpg();
+    showSystemToast({ kind: 'demo_loaded' });
   };
 
   const handleResetData = () => {
@@ -825,8 +816,8 @@ const AppShell = ({ initialCategories }) => {
     setFocusSecondsLeft(FOCUS_PRESETS[0].minutes * 60);
     setFocusTopic('');
     setWidgets([]);
-    dismissToast();
     resetRpg();
+    showSystemToast({ kind: 'data_reset' });
   };
 
   const renderContent = () => {
@@ -924,17 +915,17 @@ const AppShell = ({ initialCategories }) => {
               <span className="w-10 h-10 rounded-xl bg-card border-2 border-ink shadow-brutal-sm flex items-center justify-center p-0.5 overflow-hidden shrink-0">
                 <img
                   src={MEDIA.logo}
-                  alt="Mirko logosu"
+                  alt={t('brand.logoAlt')}
                   className="w-full h-full object-contain"
                 />
               </span>
               <span className="font-display text-xl font-bold tracking-tight text-ink">
-                Mirko
+                {t('brand.name')}
               </span>
             </button>
 
             {/* Desktop Navigation */}
-            <nav className="hidden md:flex items-center gap-1 lg:gap-1.5" aria-label="Ana menü">
+            <nav className="hidden md:flex items-center gap-1 lg:gap-1.5" aria-label={t('nav.ariaDesktop')}>
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeTab === item.id;
@@ -950,7 +941,7 @@ const AppShell = ({ initialCategories }) => {
                       }`}
                   >
                     <Icon className="w-4 h-4 shrink-0" />
-                    <span>{item.label}</span>
+                    <span>{t(item.labelKey)}</span>
                   </button>
                 );
               })}
@@ -962,29 +953,44 @@ const AppShell = ({ initialCategories }) => {
               type="button"
               onClick={handleLoadMockData}
               className="nb-btn inline-flex items-center gap-1.5 p-2 xl:px-3 xl:py-1.5 text-xs bg-lime text-ink hover:bg-lime/80 whitespace-nowrap"
-              title="Demo verilerini yükle"
-              aria-label="Demo verilerini yükle"
+              title={t('actions.loadDemoTitle')}
+              aria-label={t('actions.loadDemoTitle')}
             >
               <Database className="h-4 w-4 shrink-0" />
-              <span className="hidden xl:inline">Demo Yükle</span>
+              <span className="hidden xl:inline">{t('actions.loadDemo')}</span>
             </button>
             <button
               type="button"
               onClick={handleResetData}
               className="nb-btn inline-flex items-center gap-1.5 p-2 xl:px-3 xl:py-1.5 text-xs bg-coral text-ink hover:bg-coral/85 whitespace-nowrap"
-              title="Tüm verileri sıfırla"
-              aria-label="Tüm verileri sıfırla"
+              title={t('actions.resetTitle')}
+              aria-label={t('actions.resetTitle')}
             >
               <RotateCcw className="h-4 w-4 shrink-0" />
-              <span className="hidden xl:inline">Sıfırla</span>
+              <span className="hidden xl:inline">{t('actions.reset')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={toggleLang}
+              className="nb-btn px-2 py-2 sm:px-2.5 bg-card hover:bg-sun text-[11px] font-display font-bold tracking-[0.04em] text-ink shrink-0 whitespace-nowrap leading-none"
+              title={t('actions.switchLang')}
+              aria-label={t('actions.switchLang')}
+            >
+              <span className={lang === 'tr' ? 'underline decoration-2 underline-offset-2' : 'opacity-50'}>
+                TR
+              </span>
+              <span className="mx-0.5 opacity-40">/</span>
+              <span className={lang === 'en' ? 'underline decoration-2 underline-offset-2' : 'opacity-50'}>
+                EN
+              </span>
             </button>
             <button
               type="button"
               onClick={() => setPrivacyMode(!privacyMode)}
               className={`nb-btn p-2 shrink-0 ${privacyMode ? 'bg-sun text-ink' : 'bg-card text-ink hover:bg-cream'
                 }`}
-              title={privacyMode ? 'Bakiyeleri göster' : 'Bakiyeleri gizle'}
-              aria-label={privacyMode ? 'Bakiyeleri göster' : 'Bakiyeleri gizle'}
+              title={privacyMode ? t('actions.showBalances') : t('actions.hideBalances')}
+              aria-label={privacyMode ? t('actions.showBalances') : t('actions.hideBalances')}
             >
               {privacyMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
@@ -1000,7 +1006,7 @@ const AppShell = ({ initialCategories }) => {
       {/* Mobile Bottom Navigation */}
       <nav
         className="md:hidden fixed bottom-0 left-0 right-0 bg-card border-t-2 border-ink z-40"
-        aria-label="Mobil menü"
+        aria-label={t('nav.ariaMobile')}
       >
         <div className="max-w-md mx-auto flex justify-around items-center h-16 px-1.5 gap-1">
           {NAV_ITEMS.map((item) => {
@@ -1019,7 +1025,7 @@ const AppShell = ({ initialCategories }) => {
               >
                 <Icon className="h-5 w-5 shrink-0" />
                 <span className="text-[10px] sm:text-[11px] font-semibold mt-0.5 truncate max-w-full">
-                  {item.label}
+                  {t(item.labelKey)}
                 </span>
               </button>
             );
@@ -1046,9 +1052,11 @@ const App = () => {
   });
 
   return (
-    <RpgProvider>
-      <AppShell initialCategories={initialCategories} />
-    </RpgProvider>
+    <LanguageProvider>
+      <RpgProvider>
+        <AppShell initialCategories={initialCategories} />
+      </RpgProvider>
+    </LanguageProvider>
   );
 };
 

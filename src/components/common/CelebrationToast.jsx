@@ -1,7 +1,11 @@
 import React, { useEffect, useRef } from 'react';
 import gsap from 'gsap';
-import { Trophy, Sparkles, Wallet, HeartPulse, BookOpen, X } from 'lucide-react';
+import { Trophy, Sparkles, Wallet, HeartPulse, BookOpen, Database, RotateCcw, X } from 'lucide-react';
 import { prefersReducedMotion } from '../../utils/motion';
+import { formatLevelDative } from '../../rpg/rpgConfig';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { resolveActivityDisplay } from '../../i18n/formatters';
+import { formatCurrency } from '../../utils/formatters';
 
 const CATEGORY_ICON_MAP = {
   wealth: Wallet,
@@ -9,7 +13,131 @@ const CATEGORY_ICON_MAP = {
   knowledge: BookOpen,
 };
 
+const resolveToastContent = (toast, lang, locale, t) => {
+  if (!toast.kind) {
+    return {
+      title: toast.title,
+      subtitle: toast.subtitle,
+      badges: toast.badges || [],
+      isLevelUp: Boolean(toast.leveledUp),
+      variant: toast.variant,
+      category: toast.category,
+    };
+  }
+
+  switch (toast.kind) {
+    case 'demo_loaded':
+      return {
+        title: t('toasts.demoLoadedTitle'),
+        subtitle: t('toasts.demoLoadedSubtitle'),
+        badges: [],
+        isLevelUp: false,
+        variant: 'lime',
+        icon: Database,
+      };
+    case 'data_reset':
+      return {
+        title: t('toasts.dataResetTitle'),
+        subtitle: t('toasts.dataResetSubtitle'),
+        badges: [],
+        isLevelUp: false,
+        variant: 'card',
+        icon: RotateCcw,
+      };
+    case 'water_goal_done':
+      return {
+        title: t('toasts.waterGoalDoneTitle', { ml: toast.ml }),
+        subtitle: t('toasts.waterGoalDoneSubtitle'),
+        badges: [],
+        isLevelUp: false,
+        variant: 'card',
+        category: 'health',
+      };
+    case 'break_done':
+      return {
+        title: t('toasts.breakDoneTitle'),
+        subtitle: t('toasts.breakDoneSubtitle'),
+        badges: [],
+        isLevelUp: false,
+        variant: 'card',
+        category: 'health',
+      };
+    case 'savings_min': {
+      const resolvedAmount =
+        toast.rawAmount !== undefined
+          ? formatCurrency(toast.rawAmount, false, locale)
+          : toast.amount;
+      const resolvedMin =
+        toast.rawMin !== undefined ? formatCurrency(toast.rawMin, false, locale) : toast.min;
+      const goalPath = toast.goalDemoKey ? `demoWealth.goals.${toast.goalDemoKey}` : null;
+      const translatedGoal = goalPath ? t(goalPath) : null;
+      const resolvedName =
+        translatedGoal && translatedGoal !== goalPath ? translatedGoal : toast.name;
+      return {
+        title: t('toasts.savingsMinTitle', { amount: resolvedAmount }),
+        subtitle: toast.completedNow
+          ? t('toasts.savingsMinCompletedSubtitle', { name: resolvedName, min: resolvedMin })
+          : t('toasts.savingsMinSubtitle', { min: resolvedMin }),
+        badges: [],
+        isLevelUp: false,
+        variant: 'card',
+        category: 'wealth',
+      };
+    }
+    case 'action': {
+      const activityDisplay = resolveActivityDisplay(toast.activity, t, locale);
+      const badges = (toast.badges || []).map((b) => ({
+        id: b.id,
+        title: t(`badges.${b.id}.title`),
+      }));
+      const isLevelUp = Boolean(toast.leveledUp);
+      const hasBadges = badges.length > 0;
+      const categoryLabel = t(`stats.${toast.activity.category}`);
+
+      let title;
+      let subtitle;
+      if (isLevelUp) {
+        title =
+          lang === 'tr'
+            ? t('toasts.levelUpTitle', { levelDative: formatLevelDative(toast.newLevel) })
+            : t('toasts.levelUpTitle', { level: toast.newLevel });
+        subtitle = hasBadges
+          ? t('toasts.levelUpWithBadge', { xp: toast.activity.xp })
+          : t('toasts.levelUpSubtitle', { title: activityDisplay.title, xp: toast.activity.xp });
+      } else if (hasBadges) {
+        title = t('toasts.badgeTitle');
+        subtitle = t('toasts.badgeSubtitle', {
+          title: activityDisplay.title,
+          xp: toast.activity.xp,
+        });
+      } else {
+        title = t('toasts.xpTitle', { xp: toast.activity.xp, category: categoryLabel });
+        subtitle = activityDisplay.description || activityDisplay.title;
+      }
+
+      return {
+        title,
+        subtitle,
+        badges,
+        isLevelUp,
+        variant: isLevelUp || hasBadges ? 'celebration' : 'card',
+        category: toast.activity.category,
+      };
+    }
+    default:
+      return {
+        title: toast.title,
+        subtitle: toast.subtitle,
+        badges: toast.badges || [],
+        isLevelUp: Boolean(toast.leveledUp),
+        variant: toast.variant,
+        category: toast.category,
+      };
+  }
+};
+
 const CelebrationToast = ({ toast, onClose }) => {
+  const { lang, locale, t } = useLanguage();
   const toastRef = useRef(null);
 
   useEffect(() => {
@@ -31,10 +159,10 @@ const CelebrationToast = ({ toast, onClose }) => {
 
   if (!toast) return null;
 
-  const isLevelUp = Boolean(toast.leveledUp);
-  const hasBadges = Array.isArray(toast.badges) && toast.badges.length > 0;
-  const CategoryIcon = CATEGORY_ICON_MAP[toast.category] || Wallet;
-  const Icon = isLevelUp ? Sparkles : hasBadges ? Trophy : CategoryIcon;
+  const content = resolveToastContent(toast, lang, locale, t);
+  const hasBadges = content.badges.length > 0;
+  const CategoryIcon = CATEGORY_ICON_MAP[content.category] || Wallet;
+  const Icon = content.icon || (content.isLevelUp ? Sparkles : hasBadges ? Trophy : CategoryIcon);
 
   return (
     <div
@@ -45,7 +173,7 @@ const CelebrationToast = ({ toast, onClose }) => {
       <div
         ref={toastRef}
         className={`nb-card p-3.5 sm:p-4 pointer-events-auto flex items-start gap-3 ${
-          isLevelUp ? 'bg-sun' : toast.variant === 'card' ? 'bg-card' : 'bg-lime'
+          content.isLevelUp ? 'bg-sun' : content.variant === 'card' ? 'bg-card' : 'bg-lime'
         }`}
       >
         <div className="w-10 h-10 rounded-xl bg-card border-2 border-ink shadow-brutal-sm flex items-center justify-center shrink-0">
@@ -54,16 +182,16 @@ const CelebrationToast = ({ toast, onClose }) => {
 
         <div className="min-w-0 flex-1 space-y-0.5">
           <div className="font-display text-sm sm:text-base font-bold text-ink leading-tight">
-            {toast.title}
+            {content.title}
           </div>
-          {toast.subtitle && (
+          {content.subtitle && (
             <p className="text-xs font-semibold text-ink/85 leading-snug break-words">
-              {toast.subtitle}
+              {content.subtitle}
             </p>
           )}
           {hasBadges && (
             <div className="flex flex-wrap gap-1 pt-1">
-              {toast.badges.map((badge) => (
+              {content.badges.map((badge) => (
                 <span
                   key={badge.id}
                   className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-lg bg-card border border-ink text-ink"
@@ -80,7 +208,7 @@ const CelebrationToast = ({ toast, onClose }) => {
           type="button"
           onClick={onClose}
           className="p-1 rounded-lg hover:bg-card/60 text-ink shrink-0"
-          aria-label="Bildirimi kapat"
+          aria-label={t('actions.closeNotification')}
         >
           <X className="w-4 h-4" />
         </button>

@@ -14,6 +14,8 @@ import {
 import { ArrowLeft } from 'lucide-react';
 import { getDateRange } from '../../utils/dateUtils';
 import { formatCurrency } from '../../utils/formatters';
+import { getCategoryName, getSubcategoryName } from '../../data/defaultCategories';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 const COLORS = [
   '#FF8B70', // Coral
@@ -28,15 +30,15 @@ const COLORS = [
   '#202020', // Near Black
 ];
 
-const SpendingBarTooltip = ({ active, payload, privacyMode }) => {
+const SpendingBarTooltip = ({ active, payload, privacyMode, locale }) => {
   if (active && payload && payload.length) {
     const item = payload[0].payload;
-    const date = item.fullDate ? item.fullDate.toLocaleDateString('tr-TR') : item.date;
-    const value = privacyMode ? '₺***' : formatCurrency(item.amount);
+    const date = item.fullDate ? item.fullDate.toLocaleDateString(locale) : item.date;
+    const value = formatCurrency(item.amount, privacyMode, locale);
 
     return (
       <div className="nb-card-sm px-3 py-2 bg-card">
-        <p className="font-display font-bold text-sm text-ink">{value}</p>
+        <p className="font-display font-bold text-sm text-ink tabular-nums">{value}</p>
         <p className="text-[11px] font-medium text-ink/70">{date}</p>
       </div>
     );
@@ -51,6 +53,7 @@ const SpendingCharts = ({
   customRange,
   privacyMode = false,
 }) => {
+  const { lang, locale, t } = useLanguage();
   const [chartType, setChartType] = useState('pie');
   const [view, setView] = useState('main');
   const [selectedCategory, setSelectedCategory] = useState(null);
@@ -76,9 +79,13 @@ const SpendingCharts = ({
     });
 
     return Object.keys(catMap)
-      .map((name) => ({ name, value: catMap[name] }))
+      .map((name) => ({
+        name,
+        displayName: getCategoryName(name, lang),
+        value: catMap[name],
+      }))
       .sort((a, b) => b.value - a.value);
-  }, [expenseTransactions, categories]);
+  }, [expenseTransactions, categories, lang]);
 
   const subCategoryData = useMemo(() => {
     if (!selectedCategory) return [];
@@ -99,9 +106,13 @@ const SpendingCharts = ({
     });
 
     return Object.keys(subMap)
-      .map((name) => ({ name, value: subMap[name] }))
+      .map((name) => ({
+        name,
+        displayName: getSubcategoryName(name, lang),
+        value: subMap[name],
+      }))
       .sort((a, b) => b.value - a.value);
-  }, [expenseTransactions, categories, selectedCategory]);
+  }, [expenseTransactions, categories, selectedCategory, lang]);
 
   const dailyData = useMemo(() => {
     const range = getDateRange(dateFilter, customRange);
@@ -132,14 +143,17 @@ const SpendingCharts = ({
     });
 
     return Object.keys(dayMap)
-      .map((date) => ({ date, amount: dayMap[date].amount, fullDate: dayMap[date].fullDate }))
-      .sort((a, b) => {
-        const [d1, m1] = a.date.split('.');
-        const [d2, m2] = b.date.split('.');
-        if (m1 !== m2) return parseInt(m1) - parseInt(m2);
-        return parseInt(d1) - parseInt(d2);
-      });
-  }, [expenseTransactions, dateFilter, customRange]);
+      .map((date) => ({
+        date: dayMap[date].fullDate.toLocaleDateString(locale, {
+          day: '2-digit',
+          month: '2-digit',
+        }),
+        rawKey: date,
+        amount: dayMap[date].amount,
+        fullDate: dayMap[date].fullDate,
+      }))
+      .sort((a, b) => a.fullDate - b.fullDate);
+  }, [expenseTransactions, dateFilter, customRange, locale]);
 
   const handleSliceClick = (data) => {
     if (view === 'main') {
@@ -159,19 +173,22 @@ const SpendingCharts = ({
 
   const activeData = view === 'main' ? categoryData : subCategoryData;
   const totalValue = activeData.reduce((sum, item) => sum + item.value, 0);
+  const selectedDisplayName = selectedCategory ? getCategoryName(selectedCategory.name, lang) : '';
   const centerLabel = focusedItem
-    ? focusedItem.name
+    ? focusedItem.displayName
     : view === 'main'
-    ? 'Toplam'
-    : selectedCategory?.name;
+    ? t('wealth.spending.total')
+    : selectedDisplayName;
   const centerValue = focusedItem ? focusedItem.value : totalValue;
 
   if (expenseTransactions.length === 0) {
     return (
       <div className="nb-card p-6 h-80 flex flex-col justify-between">
-        <h3 className="font-display text-lg font-bold text-ink">Harcama Dağılımı</h3>
+        <h3 className="font-display text-lg font-bold text-ink">
+          {t('wealth.spending.title')}
+        </h3>
         <div className="flex-1 flex items-center justify-center text-sm font-medium text-ink/60">
-          Bu dönemde harcama kaydı yok.
+          {t('wealth.spending.emptyPeriod')}
         </div>
       </div>
     );
@@ -186,21 +203,23 @@ const SpendingCharts = ({
               type="button"
               onClick={handleBackClick}
               className="nb-btn p-1.5 bg-cream hover:bg-sun text-ink"
-              aria-label="Geri dön"
+              aria-label={t('wealth.spending.backAria')}
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
           )}
           <h3 className="font-display text-lg font-bold text-ink truncate">
-            {view === 'main' ? 'Harcama Dağılımı' : `${selectedCategory?.name} Detayı`}
+            {view === 'main'
+              ? t('wealth.spending.title')
+              : t('wealth.spending.detailTitle', { name: selectedDisplayName })}
           </h3>
         </div>
 
         <div className="inline-flex bg-cream border-2 border-ink rounded-xl p-1 gap-1">
           {[
-            { id: 'pie', label: 'Pasta' },
-            { id: 'bar', label: 'Zaman' },
-            { id: 'list', label: 'Liste' },
+            { id: 'pie', labelKey: 'wealth.spending.tabPie' },
+            { id: 'bar', labelKey: 'wealth.spending.tabBar' },
+            { id: 'list', labelKey: 'wealth.spending.tabList' },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -212,7 +231,7 @@ const SpendingCharts = ({
                   : 'text-ink/70 hover:text-ink'
               }`}
             >
-              {tab.label}
+              {t(tab.labelKey)}
             </button>
           ))}
         </div>
@@ -248,14 +267,10 @@ const SpendingCharts = ({
                 <div className="text-xs text-ink/70 font-bold mb-0.5 truncate max-w-[96px]">
                   {centerLabel}
                 </div>
-                <div className="font-display text-base font-bold text-ink">
-                  {privacyMode
-                    ? '₺***'
-                    : new Intl.NumberFormat('tr-TR', {
-                        style: 'currency',
-                        currency: 'TRY',
-                        maximumFractionDigits: 0,
-                      }).format(centerValue)}
+                <div className="font-display text-base font-bold text-ink tabular-nums">
+                  {formatCurrency(centerValue, privacyMode, locale, {
+                    maximumFractionDigits: 0,
+                  })}
                 </div>
               </div>
             </div>
@@ -272,7 +287,7 @@ const SpendingCharts = ({
                     className="w-3 h-3 rounded-sm border border-ink shrink-0"
                     style={{ backgroundColor: COLORS[index % COLORS.length] }}
                   />
-                  <span className="text-ink">{entry.name}</span>
+                  <span className="text-ink">{entry.displayName}</span>
                 </button>
               ))}
             </div>
@@ -304,14 +319,14 @@ const SpendingCharts = ({
                   tickFormatter={(value) =>
                     privacyMode
                       ? '***'
-                      : new Intl.NumberFormat('tr-TR', {
+                      : new Intl.NumberFormat(locale, {
                           notation: 'compact',
                           compactDisplay: 'short',
                         }).format(value)
                   }
                 />
                 <Tooltip
-                  content={<SpendingBarTooltip privacyMode={privacyMode} />}
+                  content={<SpendingBarTooltip privacyMode={privacyMode} locale={locale} />}
                   cursor={{ fill: '#FFD65A', opacity: 0.35 }}
                 />
                 <Bar
@@ -336,9 +351,9 @@ const SpendingCharts = ({
                 className="w-full text-left p-2.5 rounded-xl border-2 border-ink bg-cream hover:bg-sun/40 transition-colors"
               >
                 <div className="flex justify-between text-xs sm:text-sm mb-1.5">
-                  <span className="font-display font-bold text-ink">{cat.name}</span>
-                  <span className="font-bold text-ink">
-                    {privacyMode ? '₺***' : formatCurrency(cat.value)}
+                  <span className="font-display font-bold text-ink">{cat.displayName}</span>
+                  <span className="font-bold text-ink tabular-nums">
+                    {formatCurrency(cat.value, privacyMode, locale)}
                   </span>
                 </div>
                 <div className="h-2.5 bg-card border-2 border-ink rounded-full overflow-hidden">

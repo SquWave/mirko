@@ -14,16 +14,17 @@ import {
 import { TrendingUp, TrendingDown, Handshake } from 'lucide-react';
 import { getPeriodRanges, filterTransactionsByDateRange } from '../../utils/dateUtils';
 import { formatCurrency } from '../../utils/formatters';
+import { useLanguage } from '../../i18n/LanguageContext';
 
-const CashFlowTooltip = ({ active, payload, privacyMode }) => {
+const CashFlowTooltip = ({ active, payload, privacyMode, locale }) => {
   if (active && payload && payload.length) {
     const data = payload[0].payload;
-    const date = new Date(data.fullDate).toLocaleDateString('tr-TR');
-    const value = privacyMode ? '₺***' : formatCurrency(data.net);
+    const date = new Date(data.fullDate).toLocaleDateString(locale);
+    const value = formatCurrency(data.net, privacyMode, locale);
 
     return (
       <div className="nb-card-sm px-3 py-2 bg-card">
-        <p className="font-display font-bold text-sm text-ink">{value}</p>
+        <p className="font-display font-bold text-sm text-ink tabular-nums">{value}</p>
         <p className="text-[11px] font-medium text-ink/70">{date}</p>
       </div>
     );
@@ -37,6 +38,7 @@ const CashFlowComparison = ({
   customRange,
   privacyMode = false,
 }) => {
+  const { locale, t } = useLanguage();
   const periodData = useMemo(() => {
     const ranges = getPeriodRanges(dateFilter, customRange);
     if (!ranges) return null;
@@ -93,11 +95,9 @@ const CashFlowComparison = ({
     const formatDateKey = (date) => {
       const d = new Date(date);
       if (dateFilter === 'year') {
-        return d.toLocaleDateString('tr-TR', { month: 'short' });
+        return d.toLocaleDateString(locale, { month: 'short' });
       }
-      const day = String(d.getDate()).padStart(2, '0');
-      const month = String(d.getMonth() + 1).padStart(2, '0');
-      return `${day}.${month}`;
+      return d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit' });
     };
 
     currentTx.forEach((t) => {
@@ -123,7 +123,7 @@ const CashFlowComparison = ({
         expense: item.expense,
         net: item.income - item.expense,
       }));
-  }, [periodData, dateFilter, customRange]);
+  }, [periodData, dateFilter, customRange, locale]);
 
   if (!periodData) return null;
 
@@ -141,14 +141,18 @@ const CashFlowComparison = ({
             <div className="p-2 rounded-xl border-2 border-ink bg-card">
               <Handshake className="w-4 h-4 text-ink" />
             </div>
-            <span className="font-display font-bold text-sm text-ink">Net Durum</span>
+            <span className="font-display font-bold text-sm text-ink">
+              {t('wealth.analytics.cashFlow.netStatus')}
+            </span>
           </div>
           <div className="text-right">
-            <div className="font-display text-lg font-bold text-ink">
-              {privacyMode ? '₺***' : formatCurrency(current.net)}
+            <div className="font-display text-lg font-bold text-ink tabular-nums">
+              {formatCurrency(current.net, privacyMode, locale)}
             </div>
-            <div className="text-[11px] font-semibold text-ink/75">
-              Önceki: {privacyMode ? '₺***' : formatCurrency(previous.net)}
+            <div className="text-[11px] font-semibold text-ink/75 tabular-nums">
+              {t('wealth.analytics.cashFlow.previous', {
+                amount: formatCurrency(previous.net, privacyMode, locale),
+              })}
             </div>
           </div>
         </div>
@@ -158,14 +162,18 @@ const CashFlowComparison = ({
             <div className="p-2 rounded-xl border-2 border-ink bg-lime">
               <TrendingUp className="w-4 h-4 text-ink" />
             </div>
-            <span className="font-display font-bold text-sm text-ink">Toplam Gelir</span>
+            <span className="font-display font-bold text-sm text-ink">
+              {t('wealth.analytics.cashFlow.totalIncome')}
+            </span>
           </div>
           <div className="text-right">
-            <div className="font-display text-lg font-bold text-ink">
-              {privacyMode ? '₺***' : formatCurrency(current.income)}
+            <div className="font-display text-lg font-bold text-ink tabular-nums">
+              {formatCurrency(current.income, privacyMode, locale)}
             </div>
-            <div className="text-[11px] font-semibold text-ink/65">
-              Önceki: {privacyMode ? '₺***' : formatCurrency(previous.income)}
+            <div className="text-[11px] font-semibold text-ink/65 tabular-nums">
+              {t('wealth.analytics.cashFlow.previous', {
+                amount: formatCurrency(previous.income, privacyMode, locale),
+              })}
             </div>
           </div>
         </div>
@@ -175,14 +183,18 @@ const CashFlowComparison = ({
             <div className="p-2 rounded-xl border-2 border-ink bg-coral">
               <TrendingDown className="w-4 h-4 text-ink" />
             </div>
-            <span className="font-display font-bold text-sm text-ink">Toplam Gider</span>
+            <span className="font-display font-bold text-sm text-ink">
+              {t('wealth.analytics.cashFlow.totalExpense')}
+            </span>
           </div>
           <div className="text-right">
-            <div className="font-display text-lg font-bold text-ink">
-              {privacyMode ? '₺***' : formatCurrency(current.expense)}
+            <div className="font-display text-lg font-bold text-ink tabular-nums">
+              {formatCurrency(current.expense, privacyMode, locale)}
             </div>
-            <div className="text-[11px] font-semibold text-ink/65">
-              Önceki: {privacyMode ? '₺***' : formatCurrency(previous.expense)}
+            <div className="text-[11px] font-semibold text-ink/65 tabular-nums">
+              {t('wealth.analytics.cashFlow.previous', {
+                amount: formatCurrency(previous.expense, privacyMode, locale),
+              })}
             </div>
           </div>
         </div>
@@ -190,7 +202,9 @@ const CashFlowComparison = ({
 
       {/* Detailed Comparison Chart */}
       <div className="nb-card p-5 sm:p-6">
-        <h3 className="font-display text-lg font-bold text-ink mb-5">Nakit Akış Eğilimi</h3>
+        <h3 className="font-display text-lg font-bold text-ink mb-5">
+          {t('wealth.analytics.cashFlow.trendTitle')}
+        </h3>
         <div className="h-64 w-full" style={{ minHeight: 256, minWidth: 0 }}>
           {chartData.length > 0 ? (
             <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={256}>
@@ -216,14 +230,14 @@ const CashFlowComparison = ({
                   tickFormatter={(value) => (privacyMode ? '***' : `${value}`)}
                 />
                 <Tooltip
-                  content={<CashFlowTooltip privacyMode={privacyMode} />}
+                  content={<CashFlowTooltip privacyMode={privacyMode} locale={locale} />}
                   cursor={{ fill: '#FFD65A', opacity: 0.35 }}
                 />
 
                 <ReferenceLine y={0} stroke="#202020" strokeWidth={1.5} />
                 <Bar
                   dataKey="net"
-                  name="Net Akış"
+                  name={t('wealth.analytics.cashFlow.netFlowName')}
                   stroke="#202020"
                   strokeWidth={1.5}
                   radius={[4, 4, 4, 4]}
@@ -235,7 +249,7 @@ const CashFlowComparison = ({
                 <Line
                   type="monotone"
                   dataKey="net"
-                  name="Trend"
+                  name={t('wealth.analytics.cashFlow.trendName')}
                   stroke="#202020"
                   strokeWidth={2.5}
                   dot={false}
@@ -245,7 +259,7 @@ const CashFlowComparison = ({
             </ResponsiveContainer>
           ) : (
             <div className="h-full flex items-center justify-center text-sm font-medium text-ink/60">
-              Bu dönem için veri bulunamadı.
+              {t('wealth.analytics.cashFlow.emptyData')}
             </div>
           )}
         </div>
@@ -254,15 +268,21 @@ const CashFlowComparison = ({
           <div className="flex flex-wrap justify-center gap-5 mt-4 pt-3 border-t-2 border-ink/15">
             <div className="flex items-center gap-2">
               <div className="w-3.5 h-1.5 bg-ink rounded-full" />
-              <span className="text-ink text-xs font-bold">Trend Çizgisi</span>
+              <span className="text-ink text-xs font-bold">
+                {t('wealth.analytics.cashFlow.legendTrend')}
+              </span>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-3 h-3 bg-lime border border-ink rounded-sm" />
-              <span className="text-ink text-xs font-bold">Pozitif Akış</span>
+              <span className="text-ink text-xs font-bold">
+                {t('wealth.analytics.cashFlow.legendPositive')}
+              </span>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-3 h-3 bg-coral border border-ink rounded-sm" />
-              <span className="text-ink text-xs font-bold">Negatif Akış</span>
+              <span className="text-ink text-xs font-bold">
+                {t('wealth.analytics.cashFlow.legendNegative')}
+              </span>
             </div>
           </div>
         )}

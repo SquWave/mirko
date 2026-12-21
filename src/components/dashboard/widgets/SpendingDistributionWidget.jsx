@@ -2,6 +2,8 @@ import React, { useMemo, useState, useCallback } from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { ArrowLeft } from 'lucide-react';
 import { formatCurrency } from '../../../utils/formatters';
+import { getCategoryName, getSubcategoryName } from '../../../data/defaultCategories';
+import { useLanguage } from '../../../i18n/LanguageContext';
 
 const COLORS = [
   '#FF8B70', // Coral
@@ -16,15 +18,16 @@ const COLORS = [
   '#202020', // Near Black
 ];
 
-const DistributionTooltip = ({ active, payload, totalExpense, privacyMode }) => {
+const DistributionTooltip = ({ active, payload, totalExpense, privacyMode, lang, locale }) => {
   if (active && payload && payload.length) {
     const data = payload[0].payload;
-    const percentage = totalExpense > 0 ? ((data.value / totalExpense) * 100).toFixed(1) : '0.0';
+    const percentage = totalExpense > 0 ? Math.round((data.value / totalExpense) * 1000) / 10 : 0;
+    const pctText = lang === 'tr' ? `%${percentage.toLocaleString(locale)}` : `${percentage.toLocaleString(locale)}%`;
     return (
       <div className="nb-card-sm px-2.5 py-1.5 bg-card">
-        <p className="font-display text-ink text-xs font-bold">{data.name}</p>
-        <p className="text-ink/80 text-xs font-medium">
-          {privacyMode ? '₺***' : formatCurrency(data.value)} ({percentage}%)
+        <p className="font-display text-ink text-xs font-bold">{data.displayName}</p>
+        <p className="text-ink/80 text-xs font-medium tabular-nums">
+          {formatCurrency(data.value, privacyMode, locale)} ({pctText})
         </p>
       </div>
     );
@@ -41,6 +44,7 @@ const SpendingDistributionWidget = ({
   categories = [],
   privacyMode = false,
 }) => {
+  const { lang, locale, t } = useLanguage();
   const [drilldownCategory, setDrilldownCategory] = useState(null);
 
   const getMainCategory = useCallback(
@@ -77,9 +81,13 @@ const SpendingDistributionWidget = ({
     });
 
     return Object.entries(categoryTotals)
-      .map(([name, value]) => ({ name, value }))
+      .map(([name, value]) => ({
+        name,
+        displayName: getCategoryName(name, lang),
+        value,
+      }))
       .sort((a, b) => b.value - a.value);
-  }, [filteredExpenses, getMainCategory]);
+  }, [filteredExpenses, getMainCategory, lang]);
 
   const subcategoryData = useMemo(() => {
     if (!drilldownCategory) return [];
@@ -93,9 +101,13 @@ const SpendingDistributionWidget = ({
       });
 
     return Object.entries(subcategoryTotals)
-      .map(([name, value]) => ({ name, value }))
+      .map(([name, value]) => ({
+        name,
+        displayName: getSubcategoryName(name, lang),
+        value,
+      }))
       .sort((a, b) => b.value - a.value);
-  }, [filteredExpenses, drilldownCategory, getMainCategory]);
+  }, [filteredExpenses, drilldownCategory, getMainCategory, lang]);
 
   const chartData = drilldownCategory ? subcategoryData : categoryData;
   const totalExpense = chartData.reduce((sum, item) => sum + item.value, 0);
@@ -109,9 +121,11 @@ const SpendingDistributionWidget = ({
   if (categoryData.length === 0) {
     return (
       <div className="nb-card p-5 h-full min-h-[224px] flex flex-col justify-between">
-        <h3 className="font-display text-base font-bold text-ink">Harcama Dağılımı</h3>
+        <h3 className="font-display text-base font-bold text-ink">
+          {t('wealth.spending.title')}
+        </h3>
         <div className="flex-1 flex items-center justify-center text-sm font-medium text-ink/60">
-          Son 30 günde harcama verisi yok
+          {t('wealth.spending.empty')}
         </div>
       </div>
     );
@@ -126,17 +140,17 @@ const SpendingDistributionWidget = ({
               type="button"
               onClick={() => setDrilldownCategory(null)}
               className="nb-btn p-1 bg-cream hover:bg-sun text-ink"
-              aria-label="Geri dön"
+              aria-label={t('wealth.spending.backAria')}
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
           )}
           <h3 className="font-display text-base font-bold text-ink truncate">
-            {drilldownCategory || 'Harcama Dağılımı'}
+            {drilldownCategory ? getCategoryName(drilldownCategory, lang) : t('wealth.spending.title')}
           </h3>
         </div>
         <span className="text-[11px] font-bold px-2 py-0.5 rounded-md border-2 border-ink bg-coral text-ink shrink-0 tabular-nums">
-          {privacyMode ? '₺***' : formatCurrency(totalExpense)}
+          {formatCurrency(totalExpense, privacyMode, locale)}
         </span>
       </div>
 
@@ -164,7 +178,12 @@ const SpendingDistributionWidget = ({
               </Pie>
               <Tooltip
                 content={
-                  <DistributionTooltip totalExpense={totalExpense} privacyMode={privacyMode} />
+                  <DistributionTooltip
+                    totalExpense={totalExpense}
+                    privacyMode={privacyMode}
+                    lang={lang}
+                    locale={locale}
+                  />
                 }
               />
             </PieChart>
@@ -187,10 +206,10 @@ const SpendingDistributionWidget = ({
                   className="w-3 h-3 rounded-sm border border-ink shrink-0"
                   style={{ backgroundColor: COLORS[index % COLORS.length] }}
                 />
-                <span className="font-medium text-ink truncate">{item.name}</span>
+                <span className="font-medium text-ink truncate">{item.displayName}</span>
               </div>
               <span className="font-display font-bold text-ink shrink-0 tabular-nums">
-                {privacyMode ? '***' : formatCurrency(item.value)}
+                {privacyMode ? '***' : formatCurrency(item.value, false, locale)}
               </span>
             </button>
           ))}

@@ -17,41 +17,44 @@ import {
   Trophy,
   Sparkles,
 } from 'lucide-react';
-import {
-  BADGE_CATEGORIES,
-  RPG_STAT_KEYS,
-  RPG_STAT_META,
-  formatLevelDative,
-} from '../../rpg/rpgConfig';
+import { BADGE_CATEGORIES, RPG_STAT_KEYS } from '../../rpg/rpgConfig';
 import { toLocalDateKey, shiftDateKey } from '../../rpg/rpgDemoData';
 import { useRpg } from '../../rpg/RpgContext';
 import { getRpgIcon } from '../../rpg/badgeIcons';
 import { MEDIA } from '../../data/media';
 import { useReducedMotion } from '../../utils/motion';
+import { useLanguage } from '../../i18n/LanguageContext';
+import {
+  formatPercentLocalized,
+  resolveBadgeText,
+  formatLevelRemainingText,
+} from '../../i18n/formatters';
 
-const TURKISH_DAY_SHORT = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
-
-const RadarTooltip = ({ active, payload }) => {
+const RadarTooltip = ({ active, payload, locale, t }) => {
   if (!active || !payload || !payload.length) return null;
   const item = payload[0].payload;
   return (
     <div className="nb-card-sm bg-card px-3 py-2 text-xs font-semibold text-ink">
       <div className="font-display font-bold">{item.label}</div>
       <div>
-        Sv. {item.level} · {item.xp.toLocaleString('tr-TR')} XP
+        {t('profile.radar.tooltipValue', {
+          level: item.level,
+          xp: item.xp.toLocaleString(locale),
+        })}
       </div>
     </div>
   );
 };
 
-const formatUnlockDate = (isoString) => {
+const formatUnlockDate = (isoString, locale) => {
   if (!isoString) return '';
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
+  return date.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
 };
 
 const ProfileView = () => {
+  const { lang, locale, t } = useLanguage();
   const {
     totalXp,
     levelProgress,
@@ -70,7 +73,6 @@ const ProfileView = () => {
   const isLowActivity = streak.current === 0 || activities.length === 0;
   const portraitSrc = isLowActivity ? MEDIA.mascot.tired : MEDIA.mascot.idle;
 
-  // Dynamic radar chart data & domain so the 3-pillar triangle always reads clearly
   const { radarData, radarMax } = useMemo(() => {
     const rawValues = RPG_STAT_KEYS.map((key) => statProgress[key].xp);
     const highest = Math.max(0, ...rawValues);
@@ -78,24 +80,23 @@ const ProfileView = () => {
 
     const data = RPG_STAT_KEYS.map((key) => ({
       key,
-      label: RPG_STAT_META[key].label,
+      label: t(`stats.${key}`),
       xp: statProgress[key].xp,
       level: statProgress[key].level,
       fullMark: domainMax,
     }));
 
     return { radarData: data, radarMax: domainMax };
-  }, [statProgress]);
+  }, [statProgress, t]);
 
   const streakActiveDates = streak.activeDates;
   const streakCurrent = streak.current;
+  const daysShort = t('daysShort');
 
-  // Build 30-day streak calendar ending today
   const { calendarDays, activeIn30Days } = useMemo(() => {
     const todayKey = toLocalDateKey();
     const activeSet = new Set(streakActiveDates || []);
 
-    // Identify the exact date keys that form the current consecutive streak
     const currentStreakSet = new Set();
     if (streakCurrent > 0) {
       let cursor = activeSet.has(todayKey) ? todayKey : shiftDateKey(todayKey, -1);
@@ -114,16 +115,16 @@ const ProfileView = () => {
       const isToday = offset === 0;
       const isActive = activeSet.has(dateKey);
       const isInCurrentStreak = currentStreakSet.has(dateKey);
-      const shortDate = date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
-      const dayShort = TURKISH_DAY_SHORT[date.getDay()];
+      const shortDate = date.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+      const dayShort = Array.isArray(daysShort) ? daysShort[date.getDay()] : '';
 
       const statusText = isInCurrentStreak
-        ? 'Aktif (Mevcut seri)'
+        ? t('profile.calendar.statusStreak')
         : isActive
-          ? 'Aktif gün'
+          ? t('profile.calendar.statusActive')
           : isToday
-            ? 'Bugün (Henüz kayıt yok)'
-            : 'Kayıt yok';
+            ? t('profile.calendar.statusTodayEmpty')
+            : t('profile.calendar.statusEmpty');
 
       return {
         dateKey,
@@ -133,13 +134,17 @@ const ProfileView = () => {
         isToday,
         isActive,
         isInCurrentStreak,
-        tooltip: `${shortDate}, ${dayShort} — ${statusText}`,
+        tooltip: t('profile.calendar.tooltip', {
+          date: shortDate,
+          day: dayShort,
+          status: statusText,
+        }),
       };
     });
 
     const activeCount = days.filter((d) => d.isActive).length;
     return { calendarDays: days, activeIn30Days: activeCount };
-  }, [streakActiveDates, streakCurrent]);
+  }, [streakActiveDates, streakCurrent, locale, daysShort, t]);
 
   const selectedDayInfo =
     calendarDays.find((d) => d.dateKey === selectedDayKey) ||
@@ -147,15 +152,20 @@ const ProfileView = () => {
 
   const categoryTabs = useMemo(
     () => [
-      { key: 'all', label: 'Tümü', count: badgeStatuses.length, colorClass: 'bg-sun' },
+      {
+        key: 'all',
+        label: t('profile.showcase.filterAll'),
+        count: badgeStatuses.length,
+        colorClass: 'bg-sun',
+      },
       ...BADGE_CATEGORIES.map((cat) => ({
         key: cat.key,
-        label: cat.label,
+        label: t(`badgeCategories.${cat.key}.label`),
         count: badgeStatuses.filter((b) => b.category === cat.key).length,
         colorClass: cat.colorClass,
       })),
     ],
-    [badgeStatuses]
+    [badgeStatuses, t]
   );
 
   const visibleCategories = useMemo(() => {
@@ -163,26 +173,27 @@ const ProfileView = () => {
     return BADGE_CATEGORIES.filter((cat) => cat.key === selectedCategory);
   }, [selectedCategory]);
 
+  const completionPercent = Math.round((unlockedCount / Math.max(1, totalBadgeCount)) * 100);
+
   return (
     <div className="space-y-6 pb-8">
       {/* Page Title */}
       <div>
         <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink">
-          Profil &amp; Başarımlar
+          {t('profile.heading')}
         </h1>
         <p className="text-sm text-ink/70 font-medium mt-0.5">
-          Yaşam dengeni, günlük serini ve rozet koleksiyonunu keşfet.
+          {t('profile.subtitle')}
         </p>
       </div>
 
-      {/* Summary & Data Management Card */}
+      {/* Summary Card */}
       <section className="nb-card p-4 sm:p-6 bg-card space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center gap-4 min-w-0">
-          {/* Portrait + Level Block */}
           <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-card border-2 border-ink shadow-brutal-sm p-2 flex items-center justify-center shrink-0">
             <img
               src={portraitSrc}
-              alt={isLowActivity ? 'Mirko dinlenme modunda' : 'Mirko profil portresi'}
+              alt={isLowActivity ? t('profile.portraitAltTired') : t('profile.portraitAltIdle')}
               className="w-full h-full object-contain select-none pointer-events-none"
               draggable={false}
             />
@@ -190,22 +201,30 @@ const ProfileView = () => {
 
           <div className="min-w-0 flex-1 space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink">
-                Seviye {levelProgress.level}
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink tabular-nums">
+                {t('profile.levelValue', { level: levelProgress.level })}
               </h2>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-sun border-2 border-ink text-xs font-bold text-ink">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-sun border-2 border-ink text-xs font-bold text-ink tabular-nums">
                 <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                {totalXp.toLocaleString('tr-TR')} XP
+                {totalXp.toLocaleString(locale)} XP
               </span>
             </div>
 
             <div className="space-y-1 flex-1 w-full">
-              <div className="flex flex-wrap justify-between gap-1 text-xs font-bold text-ink/80">
+              <div className="flex flex-wrap justify-between gap-1 text-xs font-bold text-ink/80 tabular-nums">
                 <span>
-                  {levelProgress.currentLevelXp} / {levelProgress.xpForNextLevel} XP
+                  {t('hub.xpProgress', {
+                    current: levelProgress.currentLevelXp,
+                    target: levelProgress.xpForNextLevel,
+                  })}
                 </span>
                 <span>
-                  Seviye {formatLevelDative(levelProgress.level + 1)} {levelProgress.xpRemaining} XP kaldı
+                  {formatLevelRemainingText(
+                    levelProgress.level + 1,
+                    levelProgress.xpRemaining,
+                    lang,
+                    t
+                  )}
                 </span>
               </div>
               <div className="w-full h-3.5 rounded-full bg-cream border-2 border-ink overflow-hidden">
@@ -221,29 +240,43 @@ const ProfileView = () => {
         {/* Stat Strip */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t-2 border-ink/10">
           <div className="nb-card-sm p-3.5 bg-sun/80">
-            <div className="text-[11px] font-bold uppercase text-ink/70">Genel Seviye</div>
-            <div className="font-display text-2xl font-bold text-ink">
-              Sv. {levelProgress.level}
+            <div className="text-[11px] font-bold uppercase text-ink/70">
+              {t('profile.overallLevel')}
+            </div>
+            <div className="font-display text-2xl font-bold text-ink tabular-nums">
+              {t('profile.shortLevel', { level: levelProgress.level })}
             </div>
           </div>
           <div className="nb-card-sm p-3.5 bg-lime/80">
-            <div className="text-[11px] font-bold uppercase text-ink/70">Toplam XP</div>
-            <div className="font-display text-2xl font-bold text-ink">
-              {totalXp.toLocaleString('tr-TR')}
+            <div className="text-[11px] font-bold uppercase text-ink/70">
+              {t('profile.totalXp')}
+            </div>
+            <div className="font-display text-2xl font-bold text-ink tabular-nums">
+              {totalXp.toLocaleString(locale)}
             </div>
           </div>
           <div className="nb-card-sm p-3.5 bg-coral/80">
-            <div className="text-[11px] font-bold uppercase text-ink/70">Günlük Seri</div>
-            <div className="font-display text-2xl font-bold text-ink">{streak.current} gün</div>
-            <div className="text-[11px] font-semibold text-ink/80">En iyi: {streak.best} gün</div>
+            <div className="text-[11px] font-bold uppercase text-ink/70">
+              {t('profile.dailyStreak')}
+            </div>
+            <div className="font-display text-2xl font-bold text-ink tabular-nums">
+              {t('hub.streakDays', { count: streak.current })}
+            </div>
+            <div className="text-[11px] font-semibold text-ink/80 tabular-nums">
+              {t('profile.bestStreak', { count: streak.best })}
+            </div>
           </div>
           <div className="nb-card-sm p-3.5 bg-cream">
-            <div className="text-[11px] font-bold uppercase text-ink/70">Rozetler</div>
-            <div className="font-display text-2xl font-bold text-ink">
+            <div className="text-[11px] font-bold uppercase text-ink/70">
+              {t('profile.badges')}
+            </div>
+            <div className="font-display text-2xl font-bold text-ink tabular-nums">
               {unlockedCount} / {totalBadgeCount}
             </div>
-            <div className="text-[11px] font-semibold text-ink/70">
-              %{Math.round((unlockedCount / Math.max(1, totalBadgeCount)) * 100)} tamamlandı
+            <div className="text-[11px] font-semibold text-ink/70 tabular-nums">
+              {t('profile.percentCompleted', {
+                percent: formatPercentLocalized(completionPercent, lang),
+              })}
             </div>
           </div>
         </div>
@@ -260,10 +293,10 @@ const ProfileView = () => {
               </div>
               <div>
                 <h2 className="font-display text-lg font-bold text-ink leading-tight">
-                  3’lü Yaşam Dengesi
+                  {t('profile.radar.title')}
                 </h2>
                 <p className="text-xs font-medium text-ink/65">
-                  Finans, Sağlık ve Bilgi XP karşılaştırması
+                  {t('profile.radar.subtitle')}
                 </p>
               </div>
             </div>
@@ -292,15 +325,13 @@ const ProfileView = () => {
                   fillOpacity={0.62}
                   isAnimationActive={!reducedMotion}
                 />
-                <Tooltip content={<RadarTooltip />} />
+                <Tooltip content={<RadarTooltip locale={locale} t={t} />} />
               </RadarChart>
             </ResponsiveContainer>
           </div>
 
-          {/* 3-stat quick breakdown */}
           <div className="grid grid-cols-3 gap-2">
             {RPG_STAT_KEYS.map((key) => {
-              const meta = RPG_STAT_META[key];
               const stat = statProgress[key];
               return (
                 <div
@@ -308,12 +339,12 @@ const ProfileView = () => {
                   className="nb-card-sm p-2 bg-cream text-center min-w-0"
                 >
                   <div className="text-[10px] font-bold uppercase text-ink/65 truncate">
-                    {meta.label}
+                    {t(`stats.${key}`)}
                   </div>
-                  <div className="font-display text-xs sm:text-sm font-bold text-ink">
-                    Sv. {stat.level}
+                  <div className="font-display text-xs sm:text-sm font-bold text-ink tabular-nums">
+                    {t('profile.shortLevel', { level: stat.level })}
                   </div>
-                  <div className="text-[10px] font-semibold text-ink/75">
+                  <div className="text-[10px] font-semibold text-ink/75 tabular-nums">
                     {stat.xp} XP
                   </div>
                 </div>
@@ -331,23 +362,25 @@ const ProfileView = () => {
               </div>
               <div>
                 <h2 className="font-display text-lg font-bold text-ink leading-tight">
-                  30 Günlük Seri Takvimi
+                  {t('profile.calendar.title')}
                 </h2>
                 <p className="text-xs font-medium text-ink/65">
-                  Son 30 günde {activeIn30Days} aktif gün kaydettin.
+                  {t('profile.calendar.subtitle', { count: activeIn30Days })}
                 </p>
               </div>
             </div>
 
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-coral/45 border-2 border-ink text-xs font-bold text-ink">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-coral/45 border-2 border-ink text-xs font-bold text-ink tabular-nums">
               <Flame className="w-3.5 h-3.5 shrink-0" />
               <span>
-                {streak.current} gün · En iyi: {streak.best}
+                {t('profile.calendar.badgeSummary', {
+                  current: streak.current,
+                  best: streak.best,
+                })}
               </span>
             </div>
           </div>
 
-          {/* 30-day grid (6 cols on mobile -> 5 rows, 10 cols on sm+ -> 3 rows) */}
           <div className="grid grid-cols-6 sm:grid-cols-10 gap-2">
             {calendarDays.map((day) => {
               const isSelected = selectedDayInfo?.dateKey === day.dateKey;
@@ -365,10 +398,11 @@ const ProfileView = () => {
                   title={day.tooltip}
                   aria-label={day.tooltip}
                   onClick={() => setSelectedDayKey(day.dateKey)}
-                  className={`relative aspect-square rounded-xl border-2 flex flex-col items-center justify-center transition-colors focus:outline-none ${bgClass} ${day.isToday ? 'ring-2 ring-ink ring-offset-1 ring-offset-card' : ''
-                    } ${isSelected ? 'scale-[1.03]' : ''}`}
+                  className={`relative aspect-square rounded-xl border-2 flex flex-col items-center justify-center transition-colors focus:outline-none ${bgClass} ${
+                    day.isToday ? 'ring-2 ring-ink ring-offset-1 ring-offset-card' : ''
+                  } ${isSelected ? 'scale-[1.03]' : ''}`}
                 >
-                  <span className="font-display text-xs sm:text-sm font-bold leading-none">
+                  <span className="font-display text-xs sm:text-sm font-bold leading-none tabular-nums">
                     {day.dayNumber}
                   </span>
                   <span className="text-[9px] font-semibold mt-0.5 leading-none opacity-80">
@@ -379,7 +413,6 @@ const ProfileView = () => {
             })}
           </div>
 
-          {/* Selected day details + legend */}
           <div className="space-y-2.5 pt-2 border-t-2 border-ink/10">
             {selectedDayInfo && (
               <div className="nb-card-sm px-3 py-2 bg-cream text-xs font-semibold text-ink">
@@ -390,19 +423,19 @@ const ProfileView = () => {
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] font-semibold text-ink/75">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3.5 h-3.5 rounded bg-lime border-2 border-ink inline-block" />
-                Mevcut seri
+                {t('profile.calendar.legendStreak')}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3.5 h-3.5 rounded bg-sun/75 border-2 border-ink inline-block" />
-                Aktif gün
+                {t('profile.calendar.legendActive')}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3.5 h-3.5 rounded bg-cream border-2 border-ink/30 inline-block" />
-                Kayıt yok
+                {t('profile.calendar.legendEmpty')}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3.5 h-3.5 rounded bg-card border-2 border-ink ring-1 ring-ink inline-block" />
-                Bugün
+                {t('profile.calendar.legendToday')}
               </span>
             </div>
           </div>
@@ -418,19 +451,21 @@ const ProfileView = () => {
             </div>
             <div>
               <h2 className="font-display text-lg sm:text-xl font-bold text-ink leading-tight">
-                Rozet Vitrini
+                {t('profile.showcase.title')}
               </h2>
-              <p className="text-xs font-medium text-ink/65">
-                {unlockedCount} / {totalBadgeCount} rozet kazanıldı
+              <p className="text-xs font-medium text-ink/65 tabular-nums">
+                {t('profile.showcase.subtitle', {
+                  unlocked: unlockedCount,
+                  total: totalBadgeCount,
+                })}
               </p>
             </div>
           </div>
 
-          {/* Category Filter Tabs */}
           <div
             className="flex flex-wrap gap-1.5"
             role="tablist"
-            aria-label="Rozet kategorileri"
+            aria-label={t('profile.showcase.ariaTabs')}
           >
             {categoryTabs.map((tab) => {
               const active = selectedCategory === tab.key;
@@ -441,10 +476,11 @@ const ProfileView = () => {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setSelectedCategory(tab.key)}
-                  className={`px-2.5 py-1.5 rounded-xl border-2 text-xs font-bold transition-colors whitespace-nowrap ${active
-                    ? `${tab.colorClass} border-ink shadow-brutal-sm text-ink`
-                    : 'bg-cream border-ink/25 text-ink/70 hover:border-ink'
-                    }`}
+                  className={`px-2.5 py-1.5 rounded-xl border-2 text-xs font-bold transition-colors whitespace-nowrap ${
+                    active
+                      ? `${tab.colorClass} border-ink shadow-brutal-sm text-ink`
+                      : 'bg-cream border-ink/25 text-ink/70 hover:border-ink'
+                  }`}
                 >
                   {tab.label} ({tab.count})
                 </button>
@@ -465,31 +501,39 @@ const ProfileView = () => {
                     <span
                       className={`inline-block text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-lg border-2 border-ink ${category.colorClass}`}
                     >
-                      {category.label}
+                      {t(`badgeCategories.${category.key}.label`)}
                     </span>
-                    <span className="text-xs font-medium text-ink/65">{category.description}</span>
+                    <span className="text-xs font-medium text-ink/65">
+                      {t(`badgeCategories.${category.key}.description`)}
+                    </span>
                   </div>
-                  <span className="font-display text-xs font-bold text-ink">
-                    {categoryUnlocked} / {items.length} açık
+                  <span className="font-display text-xs font-bold text-ink tabular-nums">
+                    {t('profile.showcase.categoryProgress', {
+                      unlocked: categoryUnlocked,
+                      total: items.length,
+                    })}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {items.map((badge) => {
                     const Icon = getRpgIcon(badge.icon);
+                    const badgeText = resolveBadgeText(badge.id, badge.progress.unit, t);
                     return (
                       <div
                         key={badge.id}
-                        className={`rounded-2xl border-2 p-3.5 sm:p-4 flex items-start gap-3 transition-colors ${badge.unlocked
-                          ? 'bg-card border-ink shadow-brutal-sm'
-                          : 'bg-cream/65 border-dashed border-ink/35'
-                          }`}
+                        className={`rounded-2xl border-2 p-3.5 sm:p-4 flex items-start gap-3 transition-colors ${
+                          badge.unlocked
+                            ? 'bg-card border-ink shadow-brutal-sm'
+                            : 'bg-cream/65 border-dashed border-ink/35'
+                        }`}
                       >
                         <div
-                          className={`w-11 h-11 rounded-xl border-2 flex items-center justify-center shrink-0 ${badge.unlocked
-                            ? `${category.colorClass} border-ink shadow-brutal-sm`
-                            : 'bg-card border-ink/30 opacity-70'
-                            }`}
+                          className={`w-11 h-11 rounded-xl border-2 flex items-center justify-center shrink-0 ${
+                            badge.unlocked
+                              ? `${category.colorClass} border-ink shadow-brutal-sm`
+                              : 'bg-card border-ink/30 opacity-70'
+                          }`}
                         >
                           <Icon className="w-5 h-5 text-ink" />
                         </div>
@@ -497,39 +541,44 @@ const ProfileView = () => {
                         <div className="min-w-0 flex-1 space-y-1.5">
                           <div className="flex items-start justify-between gap-2">
                             <h3
-                              className={`font-display text-sm font-bold leading-tight break-words ${badge.unlocked ? 'text-ink' : 'text-ink/80'
-                                }`}
+                              className={`font-display text-sm font-bold leading-tight break-words ${
+                                badge.unlocked ? 'text-ink' : 'text-ink/80'
+                              }`}
                             >
-                              {badge.title}
+                              {badgeText.title}
                             </h3>
                             {badge.unlocked ? (
                               <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-lime border border-ink text-ink shrink-0">
                                 <CheckCircle2 className="w-3 h-3 shrink-0" />
-                                Açıldı
+                                {t('profile.showcase.unlocked')}
                               </span>
                             ) : (
                               <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-card border border-ink/40 text-ink/70 shrink-0">
                                 <Lock className="w-3 h-3 shrink-0" />
-                                Kilitli
+                                {t('profile.showcase.locked')}
                               </span>
                             )}
                           </div>
 
                           <p className="text-xs text-ink/70 leading-snug break-words">
-                            {badge.description}
+                            {badgeText.description}
                           </p>
 
                           {badge.unlocked ? (
                             <div className="text-[11px] font-semibold text-ink/60">
-                              Kazanıldı{badge.unlockedAt ? ` · ${formatUnlockDate(badge.unlockedAt)}` : ''}
+                              {badge.unlockedAt
+                                ? t('profile.showcase.earnedWithDate', {
+                                    date: formatUnlockDate(badge.unlockedAt, locale),
+                                  })
+                                : t('profile.showcase.earned')}
                             </div>
                           ) : (
                             <div className="space-y-1 pt-0.5">
-                              <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-semibold text-ink/65">
-                                <span>{badge.criteriaLabel}</span>
+                              <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-semibold text-ink/65 tabular-nums">
+                                <span>{badgeText.criteria}</span>
                                 <span>
                                   {badge.progress.current} / {badge.progress.target}{' '}
-                                  {badge.progress.unit || ''} (%{badge.progressPercent})
+                                  {badgeText.unit} ({formatPercentLocalized(badge.progressPercent, lang)})
                                 </span>
                               </div>
                               <div className="w-full h-2 rounded-full bg-card border border-ink/40 overflow-hidden">

@@ -8,6 +8,8 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts';
+import { formatCurrency } from '../../../utils/formatters';
+import { useLanguage } from '../../../i18n/LanguageContext';
 
 const safeNumber = (val) => {
   if (typeof val === 'number') return val;
@@ -19,17 +21,15 @@ const safeNumber = (val) => {
   return Number(strVal) || 0;
 };
 
-const BalanceTooltip = ({ active, payload, privacyMode }) => {
+const BalanceTooltip = ({ active, payload, privacyMode, locale }) => {
   if (active && payload && payload.length) {
     const item = payload[0].payload;
-    const value = privacyMode
-      ? '₺***'
-      : new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(item.balance);
-    const date = item.rawDate.toLocaleDateString('tr-TR');
+    const value = formatCurrency(item.balance, privacyMode, locale);
+    const date = item.rawDate.toLocaleDateString(locale);
 
     return (
       <div className="nb-card-sm px-3 py-2 bg-card">
-        <p className="font-display font-bold text-sm text-ink">{value}</p>
+        <p className="font-display font-bold text-sm text-ink tabular-nums">{value}</p>
         <p className="text-[11px] font-medium text-ink/70">{date}</p>
       </div>
     );
@@ -47,6 +47,7 @@ const BalanceTrendWidget = ({
   currentBalance = 0,
   privacyMode = false,
 }) => {
+  const { locale, t } = useLanguage();
   const data = useMemo(() => {
     if (transactions.length === 0) return [];
 
@@ -96,9 +97,7 @@ const BalanceTrendWidget = ({
       const dayStats = transactionsByDate[dateKey] || { income: 0, expense: 0 };
 
       trendData.push({
-        date: `${String(currentDate.getDate()).padStart(2, '0')}.${String(
-          currentDate.getMonth() + 1
-        ).padStart(2, '0')}`,
+        date: currentDate.toLocaleDateString(locale, { day: '2-digit', month: '2-digit' }),
         rawDate: new Date(currentDate),
         balance: runningBalance,
       });
@@ -108,14 +107,16 @@ const BalanceTrendWidget = ({
     }
 
     return trendData.sort((a, b) => a.rawDate - b.rawDate);
-  }, [transactions, accounts, currentBalance]);
+  }, [transactions, accounts, currentBalance, locale]);
 
   if (data.length === 0) {
     return (
       <div className="nb-card p-5 h-full min-h-[224px] flex flex-col justify-between">
-        <h3 className="font-display text-base font-bold text-ink">Bakiye Eğilimi</h3>
+        <h3 className="font-display text-base font-bold text-ink">
+          {t('wealth.balanceTrend.title')}
+        </h3>
         <div className="flex-1 flex items-center justify-center text-sm font-medium text-ink/60">
-          Görüntülenecek veri yok
+          {t('wealth.balanceTrend.empty')}
         </div>
       </div>
     );
@@ -124,13 +125,11 @@ const BalanceTrendWidget = ({
   return (
     <div className="nb-card p-4 sm:p-5 h-full flex flex-col">
       <div className="flex justify-between items-center mb-3 gap-2">
-        <h3 className="font-display text-base font-bold text-ink">Bakiye Eğilimi</h3>
-        <div className="font-display text-sm font-bold px-2.5 py-0.5 rounded-lg border-2 border-ink bg-lime text-ink">
-          {privacyMode
-            ? '₺***'
-            : new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(
-                currentBalance
-              )}
+        <h3 className="font-display text-base font-bold text-ink">
+          {t('wealth.balanceTrend.title')}
+        </h3>
+        <div className="font-display text-sm font-bold px-2.5 py-0.5 rounded-lg border-2 border-ink bg-lime text-ink tabular-nums">
+          {formatCurrency(currentBalance, privacyMode, locale)}
         </div>
       </div>
 
@@ -154,7 +153,7 @@ const BalanceTrendWidget = ({
             />
             <YAxis hide />
             <Tooltip
-              content={<BalanceTooltip privacyMode={privacyMode} />}
+              content={<BalanceTooltip privacyMode={privacyMode} locale={locale} />}
               cursor={{ stroke: '#202020', strokeWidth: 1.5 }}
             />
             <Area

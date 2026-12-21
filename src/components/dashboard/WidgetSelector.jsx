@@ -1,12 +1,14 @@
 import React from 'react';
 import { X, Check, LayoutGrid, ChevronUp, ChevronDown, GripVertical } from 'lucide-react';
 import { WIDGET_REGISTRY, getOrderedWidgets } from './widgetRegistry';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 /**
  * Widget Selector Modal
  * Allows users to select and reorder widgets on Dashboard
  */
 const WidgetSelector = ({ isOpen, onClose, enabledWidgets, onToggleWidget, onReorderWidgets }) => {
+  const { t } = useLanguage();
   if (!isOpen) return null;
 
   const allWidgets = getOrderedWidgets();
@@ -37,6 +39,8 @@ const WidgetSelector = ({ isOpen, onClose, enabledWidgets, onToggleWidget, onReo
 
   const renderWidgetItem = (widget, isEnabled, showReorder = false, index = 0, total = 0) => {
     const Icon = widget.icon;
+    const widgetName = t(`wealth.widgets.${widget.id}.name`);
+    const widgetDesc = t(`wealth.widgets.${widget.id}.description`);
 
     return (
       <div
@@ -56,7 +60,7 @@ const WidgetSelector = ({ isOpen, onClose, enabledWidgets, onToggleWidget, onReo
                   ? 'text-ink/25 cursor-not-allowed'
                   : 'text-ink hover:bg-card hover:border-ink'
               }`}
-              aria-label="Yukarı taşı"
+              aria-label={t('wealth.widgetSelector.moveUp')}
             >
               <ChevronUp className="w-4 h-4" />
             </button>
@@ -69,7 +73,7 @@ const WidgetSelector = ({ isOpen, onClose, enabledWidgets, onToggleWidget, onReo
                   ? 'text-ink/25 cursor-not-allowed'
                   : 'text-ink hover:bg-card hover:border-ink'
               }`}
-              aria-label="Aşağı taşı"
+              aria-label={t('wealth.widgetSelector.moveDown')}
             >
               <ChevronDown className="w-4 h-4" />
             </button>
@@ -85,8 +89,8 @@ const WidgetSelector = ({ isOpen, onClose, enabledWidgets, onToggleWidget, onReo
         </div>
 
         <div className="flex-1 min-w-0">
-          <div className="font-display font-bold text-sm text-ink">{widget.name}</div>
-          <div className="text-xs text-ink/70 truncate">{widget.description}</div>
+          <div className="font-display font-bold text-sm text-ink">{widgetName}</div>
+          <div className="text-xs text-ink/70 truncate">{widgetDesc}</div>
         </div>
 
         <button
@@ -95,7 +99,11 @@ const WidgetSelector = ({ isOpen, onClose, enabledWidgets, onToggleWidget, onReo
           className={`w-8 h-8 rounded-lg border-2 border-ink flex items-center justify-center transition-colors shrink-0 ${
             isEnabled ? 'bg-lime text-ink' : 'bg-card hover:bg-sun'
           }`}
-          aria-label={isEnabled ? `${widget.name} kaldır` : `${widget.name} ekle`}
+          aria-label={
+            isEnabled
+              ? t('wealth.widgetSelector.removeAria', { name: widgetName })
+              : t('wealth.widgetSelector.addAria', { name: widgetName })
+          }
         >
           {isEnabled && <Check className="w-4 h-4 stroke-[3]" />}
         </button>
@@ -113,15 +121,19 @@ const WidgetSelector = ({ isOpen, onClose, enabledWidgets, onToggleWidget, onReo
               <LayoutGrid className="w-5 h-5 text-ink" />
             </div>
             <div>
-              <h2 className="font-display text-lg font-bold text-ink">Widget Yönetimi</h2>
-              <p className="text-xs font-medium text-ink/75">Seçin ve sıralayın</p>
+              <h2 className="font-display text-lg font-bold text-ink">
+                {t('wealth.widgetSelector.title')}
+              </h2>
+              <p className="text-xs font-medium text-ink/75">
+                {t('wealth.widgetSelector.subtitle')}
+              </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="nb-btn p-1.5 bg-card hover:bg-coral text-ink"
-            aria-label="Kapat"
+            aria-label={t('wealth.widgetSelector.closeAria')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -133,7 +145,7 @@ const WidgetSelector = ({ isOpen, onClose, enabledWidgets, onToggleWidget, onReo
             <div className="p-4">
               <div className="text-xs font-bold uppercase tracking-wider text-ink/70 mb-3 flex items-center gap-2">
                 <GripVertical className="w-3.5 h-3.5" />
-                <span>Aktif Widget&apos;lar</span>
+                <span>{t('wealth.widgetSelector.activeTitle')}</span>
               </div>
               <div className="space-y-2.5">
                 {enabledOrdered.map((widget, index) =>
@@ -146,7 +158,7 @@ const WidgetSelector = ({ isOpen, onClose, enabledWidgets, onToggleWidget, onReo
           {disabledWidgets.length > 0 && (
             <div className="p-4">
               <div className="text-xs font-bold uppercase tracking-wider text-ink/70 mb-3">
-                Eklenebilir Widget&apos;lar
+                {t('wealth.widgetSelector.availableTitle')}
               </div>
               <div className="space-y-2.5">
                 {disabledWidgets.map((widget) => renderWidgetItem(widget, false))}
@@ -162,7 +174,7 @@ const WidgetSelector = ({ isOpen, onClose, enabledWidgets, onToggleWidget, onReo
             onClick={onClose}
             className="nb-btn w-full py-2.5 bg-lime hover:bg-lime/85 text-ink font-display text-sm"
           >
-            Tamam
+            {t('wealth.widgetSelector.done')}
           </button>
         </div>
       </div>

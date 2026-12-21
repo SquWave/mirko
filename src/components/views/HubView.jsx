@@ -14,16 +14,17 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import { RPG_STAT_KEYS, RPG_STAT_META, formatLevelDative } from '../../rpg/rpgConfig';
-import { formatActivityTime } from '../../rpg/rpgDemoData';
 import { useRpg } from '../../rpg/RpgContext';
 import { getRpgIcon } from '../../rpg/badgeIcons';
 import { prefersReducedMotion } from '../../utils/motion';
+import { useLanguage } from '../../i18n/LanguageContext';
+import {
+  formatPercentLocalized,
+  formatActivityTimeLocalized,
+  resolveActivityDisplay,
+  formatLevelRemainingText,
+} from '../../i18n/formatters';
 import MirkoStage from '../hub/MirkoStage';
-
-const POSE_MESSAGES = {
-  wealth: 'Finansına sahip çıkıyorsun! Her kayıt birikimini güçlendiriyor.',
-  health: 'Harika enerji! Bedenine iyi baktıkça ritmin büyüyor.',
-};
 
 const DEFAULT_ACTIVITY_LIMIT = 8;
 
@@ -39,6 +40,7 @@ const HubView = ({
   isFocusRunning = false,
   onLaunchFocus,
 }) => {
+  const { lang, locale, t } = useLanguage();
   const {
     totalXp,
     levelProgress,
@@ -50,6 +52,7 @@ const HubView = ({
     nextBadge,
   } = useRpg();
 
+  // Store reaction descriptor (key + params) so toggling TR/EN updates even an active speech bubble live
   const [activeReaction, setActiveReaction] = useState(null);
   const [floatingXp, setFloatingXp] = useState(null);
   const [reactionKey, setReactionKey] = useState(0);
@@ -67,7 +70,6 @@ const HubView = ({
   const basePose = isLowActivity ? 'tired' : 'idle';
   const currentPose = activeReactionSafe ? activeReactionSafe.pose : basePose;
 
-  // Clear pending reaction timers if data is reset
   useEffect(() => {
     if (isLowActivity) {
       clearTimeout(poseTimerRef.current);
@@ -75,7 +77,6 @@ const HubView = ({
     }
   }, [isLowActivity]);
 
-  // Cleanup timers on unmount
   useEffect(() => {
     return () => {
       clearTimeout(poseTimerRef.current);
@@ -87,7 +88,6 @@ const HubView = ({
   const healthPct = statProgress.health.progressPercent;
   const knowledgePct = statProgress.knowledge.progressPercent;
 
-  // Animate overall and stat progress bars smoothly (skipped under reduced motion)
   useEffect(() => {
     const overallEl = overallBarRef.current;
     if (overallEl) {
@@ -119,45 +119,47 @@ const HubView = ({
     });
   }, [levelProgress.progressPercent, wealthPct, healthPct, knowledgePct]);
 
-  const triggerMascotReaction = useCallback((result, fallbackCategory) => {
-    reactionIdRef.current += 1;
-    const reactionId = reactionIdRef.current;
-    const isCelebration = result.leveledUp || result.unlockedBadges.length > 0;
-    const targetPose = isCelebration ? 'levelup' : fallbackCategory;
+  const triggerMascotReaction = useCallback(
+    (result, fallbackCategory) => {
+      reactionIdRef.current += 1;
+      const reactionId = reactionIdRef.current;
+      const isCelebration = result.leveledUp || result.unlockedBadges.length > 0;
+      const targetPose = isCelebration ? 'levelup' : fallbackCategory;
 
-    const reactionMessage = result.leveledUp
-      ? `Tebrikler! Seviye ${formatLevelDative(result.newLevel)} yükseldin!`
-      : result.unlockedBadges.length > 0
-      ? `Yeni rozet açıldı: ${result.unlockedBadges.map((b) => b.title).join(', ')}!`
-      : POSE_MESSAGES[fallbackCategory];
+      const reaction = result.leveledUp
+        ? { kind: 'levelup', level: result.newLevel }
+        : result.unlockedBadges.length > 0
+        ? { kind: 'badge', badgeIds: result.unlockedBadges.map((b) => b.id) }
+        : { kind: 'stat', category: fallbackCategory };
 
-    clearTimeout(poseTimerRef.current);
-    clearTimeout(xpTimerRef.current);
+      clearTimeout(poseTimerRef.current);
+      clearTimeout(xpTimerRef.current);
 
-    setActiveReaction({ pose: targetPose, message: reactionMessage });
-    setReactionKey((prev) => prev + 1);
-    setFloatingXp({
-      id: reactionId,
-      amount: result.activity.xp,
-      category: isCelebration ? 'levelup' : fallbackCategory,
-    });
+      setActiveReaction({ pose: targetPose, reaction });
+      setReactionKey((prev) => prev + 1);
+      setFloatingXp({
+        id: reactionId,
+        amount: result.activity.xp,
+        category: isCelebration ? 'levelup' : fallbackCategory,
+      });
 
-    // Return smoothly to idle pose after ~2.5s (slightly longer for celebration)
-    poseTimerRef.current = setTimeout(
-      () => {
-        setActiveReaction(null);
-      },
-      isCelebration ? 3200 : 2500
-    );
+      poseTimerRef.current = setTimeout(
+        () => {
+          setActiveReaction(null);
+        },
+        isCelebration ? 3200 : 2500
+      );
 
-    xpTimerRef.current = setTimeout(() => {
-      setFloatingXp((current) => (current && current.id === reactionId ? null : current));
-    }, 1550);
+      xpTimerRef.current = setTimeout(() => {
+        setFloatingXp((current) => (current && current.id === reactionId ? null : current));
+      }, 1550);
 
-    if (onActionFeedback) {
-      onActionFeedback(result, { showXpToast: false });
-    }
-  }, [onActionFeedback]);
+      if (onActionFeedback) {
+        onActionFeedback(result, { showXpToast: false });
+      }
+    },
+    [onActionFeedback]
+  );
 
   const handleBudgetCheckClick = useCallback(() => {
     if (isBudgetCheckDoneToday || !onCompleteBudgetCheck) return;
@@ -175,19 +177,18 @@ const HubView = ({
       return;
     }
 
-    // Daily goal reached: still logged water, show gentle reaction without floating +XP
     clearTimeout(poseTimerRef.current);
     clearTimeout(xpTimerRef.current);
     setFloatingXp(null);
     setActiveReaction({
       pose: 'health',
-      message: `Su kaydını ekledim. Günlük ${waterGoalMl.toLocaleString('tr-TR')} ml hedefine zaten ulaştın!`,
+      reaction: { kind: 'water_goal_done' },
     });
     setReactionKey((prev) => prev + 1);
     poseTimerRef.current = setTimeout(() => {
       setActiveReaction(null);
     }, 2500);
-  }, [onQuickWater, triggerMascotReaction, waterGoalMl]);
+  }, [onQuickWater, triggerMascotReaction]);
 
   const handleFocusClick = useCallback(() => {
     if (onLaunchFocus) {
@@ -198,17 +199,42 @@ const HubView = ({
   }, [onLaunchFocus, onNavigate]);
 
   const getMascotMessage = () => {
-    if (activeReactionSafe?.message) return activeReactionSafe.message;
+    if (activeReactionSafe?.reaction) {
+      const r = activeReactionSafe.reaction;
+      if (r.kind === 'levelup') {
+        return lang === 'tr'
+          ? t('mirko.messages.leveledUp', { levelDative: formatLevelDative(r.level) })
+          : t('mirko.messages.leveledUp', { level: r.level });
+      }
+      if (r.kind === 'badge') {
+        const names = r.badgeIds.map((id) => t(`badges.${id}.title`)).join(', ');
+        return t('mirko.messages.badgeUnlocked', { badges: names });
+      }
+      if (r.kind === 'water_goal_done') {
+        return t('mirko.messages.healthGoalDone', { goal: waterGoalMl.toLocaleString(locale) });
+      }
+      return t(`mirko.messages.${r.category}`);
+    }
+
     if (isLowActivity) {
-      return 'Bugün henüz hareket yok. Küçük bir adımla birlikte başlayalım!';
+      return t('mirko.messages.lowActivity');
     }
     if (levelProgress.xpRemaining <= 30) {
-      return `Seviye ${formatLevelDative(levelProgress.level + 1)} sadece ${levelProgress.xpRemaining} XP kaldı!`;
+      const nextLevel = levelProgress.level + 1;
+      return lang === 'tr'
+        ? t('mirko.messages.nearLevelUp', {
+            targetDative: formatLevelDative(nextLevel),
+            xp: levelProgress.xpRemaining,
+          })
+        : t('mirko.messages.nearLevelUp', {
+            level: nextLevel,
+            xp: levelProgress.xpRemaining,
+          });
     }
     if (streak.current >= 6) {
-      return `${streak.current} günlük serin harika gidiyor. Bugünkü aksiyonunla tempoyu koru!`;
+      return t('mirko.messages.streakHigh', { streak: streak.current });
     }
-    return 'Bugünkü küçük adımlarını kaydet, birlikte seviye atlayalım!';
+    return t('mirko.messages.default');
   };
 
   const hasMoreActivities = activities.length > DEFAULT_ACTIVITY_LIMIT;
@@ -218,12 +244,15 @@ const HubView = ({
     : activities.slice(0, DEFAULT_ACTIVITY_LIMIT);
   const activityCountLabel =
     activities.length === 0
-      ? '0 kayıt'
+      ? t('hub.recentActivities.emptyCount')
       : hasMoreActivities && !isExpanded
-      ? `Son ${visibleActivities.length} / ${activities.length} kayıt`
-      : `${activities.length} kayıt`;
+      ? t('hub.recentActivities.partialCount', {
+          visible: visibleActivities.length,
+          total: activities.length,
+        })
+      : t('hub.recentActivities.totalCount', { total: activities.length });
 
-  const todayLabel = new Intl.DateTimeFormat('tr-TR', {
+  const todayLabel = new Intl.DateTimeFormat(locale, {
     day: 'numeric',
     month: 'long',
     weekday: 'long',
@@ -237,7 +266,7 @@ const HubView = ({
           {todayLabel}
         </h1>
         <p className="text-sm text-ink/70 font-medium mt-1.5">
-          Mirko’nun canlı seviye, seri ve gelişim günlüğü.
+          {t('hub.subtitle')}
         </p>
       </div>
 
@@ -253,23 +282,23 @@ const HubView = ({
         </div>
 
         <div className="lg:col-span-7 flex flex-col gap-4">
-          {/* Overall Level Card (tight vertical grouping — zero dead middle space) */}
+          {/* Overall Level Card */}
           <div className="nb-card p-5 bg-sun flex flex-col gap-4">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-ink/75 mb-1">
-                  Genel Seviye
+                  {t('hub.overallLevel')}
                 </div>
                 <div className="font-display text-4xl sm:text-[2.75rem] font-bold tracking-[-0.03em] leading-none text-ink tabular-nums">
-                  Seviye {levelProgress.level}
+                  {t('hub.levelValue', { level: levelProgress.level })}
                 </div>
               </div>
               <div className="nb-card-sm px-3.5 py-2 bg-card text-right shrink-0">
                 <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-ink/60">
-                  Toplam XP
+                  {t('hub.totalXp')}
                 </div>
                 <div className="font-display text-xl sm:text-2xl font-bold tracking-[-0.03em] leading-tight text-ink tabular-nums">
-                  {totalXp.toLocaleString('tr-TR')}
+                  {totalXp.toLocaleString(locale)}
                 </div>
               </div>
             </div>
@@ -277,10 +306,18 @@ const HubView = ({
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold tracking-[0.06em] uppercase text-ink tabular-nums">
                 <span>
-                  {levelProgress.currentLevelXp} / {levelProgress.xpForNextLevel} XP
+                  {t('hub.xpProgress', {
+                    current: levelProgress.currentLevelXp,
+                    target: levelProgress.xpForNextLevel,
+                  })}
                 </span>
                 <span>
-                  Seviye {formatLevelDative(levelProgress.level + 1)} {levelProgress.xpRemaining} XP kaldı
+                  {formatLevelRemainingText(
+                    levelProgress.level + 1,
+                    levelProgress.xpRemaining,
+                    lang,
+                    t
+                  )}
                 </span>
               </div>
               <div className="w-full h-4 rounded-full bg-card border-2 border-ink overflow-hidden">
@@ -298,13 +335,13 @@ const HubView = ({
             <div className="nb-card p-4 sm:p-5 bg-coral flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-ink/80">
-                  Günlük Seri
+                  {t('hub.dailyStreak')}
                 </div>
                 <div className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.03em] leading-tight text-ink tabular-nums mt-0.5">
-                  {streak.current} gün
+                  {t('hub.streakDays', { count: streak.current })}
                 </div>
                 <div className="text-xs font-semibold text-ink/85 tabular-nums mt-0.5">
-                  En iyi: {streak.best} gün
+                  {t('hub.bestStreak', { count: streak.best })}
                 </div>
               </div>
               <div className="w-11 h-11 rounded-xl bg-card border-2 border-ink shadow-brutal-sm flex items-center justify-center shrink-0">
@@ -319,14 +356,14 @@ const HubView = ({
             >
               <div className="min-w-0 flex-1">
                 <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-ink/65">
-                  Rozetler
+                  {t('hub.badges')}
                 </div>
                 <div className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.03em] leading-tight text-ink tabular-nums mt-0.5">
                   {unlockedCount} / {totalBadgeCount}
                 </div>
                 {nextBadge && (
                   <div className="text-xs font-semibold text-ink/75 leading-snug break-words mt-0.5">
-                    Sıradaki: {nextBadge.title}
+                    {t('hub.nextBadge', { title: t(`badges.${nextBadge.id}.title`) })}
                   </div>
                 )}
               </div>
@@ -338,22 +375,22 @@ const HubView = ({
         </div>
       </div>
 
-      {/* Quick Actions — 3 balanced buttons aligned left-to-right with Finans, Sağlık, Bilgi */}
+      {/* Quick Actions — 3 balanced buttons aligned left-to-right with Finans/Wealth, Sağlık/Health, Bilgi/Knowledge */}
       <div className="nb-card p-4 sm:p-5 space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
           <div className="flex items-center gap-2">
             <Zap className="w-4 h-4 text-ink shrink-0" />
             <h2 className="font-display text-lg font-bold tracking-[-0.02em] text-ink">
-              Hızlı Aksiyonlar
+              {t('hub.quickActions.title')}
             </h2>
           </div>
           <span className="text-xs font-medium text-ink/65">
-            Her alandan günlük aksiyonunu al ve ritmini koru.
+            {t('hub.quickActions.subtitle')}
           </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {/* 1. Finans — Bütçe Kontrolü (once per day, +25 XP) */}
+          {/* 1. Wealth — Budget Check (once per day, +25 XP) */}
           <button
             type="button"
             disabled={isBudgetCheckDoneToday}
@@ -378,12 +415,12 @@ const HubView = ({
                   <Wallet className="w-4 h-4 text-ink" />
                 )}
               </span>
-              <span className="whitespace-nowrap">Bütçe Kontrolü</span>
+              <span className="whitespace-nowrap">{t('hub.quickActions.budgetCheck')}</span>
             </span>
 
             {isBudgetCheckDoneToday ? (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-lime/55 border border-ink/35 text-[10px] font-bold tracking-[0.04em] uppercase text-ink/80 shrink-0 whitespace-nowrap">
-                <span>Bugün</span>
+                <span>{t('hub.quickActions.doneToday')}</span>
                 <Check className="w-3 h-3 shrink-0" />
               </span>
             ) : (
@@ -393,7 +430,7 @@ const HubView = ({
             )}
           </button>
 
-          {/* 2. Sağlık — +250 ml Su (+20 XP while under 2000 ml daily goal) */}
+          {/* 2. Health — +250 ml Water (+20 XP while under daily goal) */}
           <button
             type="button"
             onClick={handleWaterClick}
@@ -403,12 +440,12 @@ const HubView = ({
               <span className="w-8 h-8 rounded-lg border-2 border-ink bg-coral flex items-center justify-center shrink-0">
                 <Droplets className="w-4 h-4 text-ink" />
               </span>
-              <span className="whitespace-nowrap">+250 ml Su</span>
+              <span className="whitespace-nowrap">{t('hub.quickActions.addWater')}</span>
             </span>
 
             {isWaterGoalReached ? (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-coral/35 border border-ink/35 text-[10px] font-bold tracking-[0.04em] uppercase text-ink/80 shrink-0 whitespace-nowrap">
-                <span>Hedef</span>
+                <span>{t('hub.quickActions.goalReached')}</span>
                 <Check className="w-3 h-3 shrink-0" />
               </span>
             ) : (
@@ -418,7 +455,7 @@ const HubView = ({
             )}
           </button>
 
-          {/* 3. Bilgi — Odak Başlat (launches/resumes Pomodoro timer, no instant XP) */}
+          {/* 3. Knowledge — Start Focus (launches/resumes Pomodoro timer, no instant XP) */}
           <button
             type="button"
             onClick={handleFocusClick}
@@ -428,11 +465,15 @@ const HubView = ({
               <span className="w-8 h-8 rounded-lg border-2 border-ink bg-sun flex items-center justify-center shrink-0">
                 <Timer className="w-4 h-4 text-ink" />
               </span>
-              <span className="whitespace-nowrap">Odak Başlat</span>
+              <span className="whitespace-nowrap">{t('hub.quickActions.startFocus')}</span>
             </span>
 
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sun/45 border border-ink/30 text-[10px] font-bold tracking-[0.04em] uppercase tabular-nums text-ink shrink-0 whitespace-nowrap">
-              <span>{isFocusRunning ? 'Sürüyor' : `${focusMinutes} dk`}</span>
+              <span>
+                {isFocusRunning
+                  ? t('hub.quickActions.focusRunning')
+                  : t('hub.quickActions.focusDuration', { minutes: focusMinutes })}
+              </span>
               <ArrowRight className="w-3 h-3 shrink-0" />
             </span>
           </button>
@@ -461,10 +502,10 @@ const HubView = ({
                   </div>
                   <div>
                     <div className="font-display text-base font-bold tracking-[-0.02em] text-ink">
-                      {meta.label}
+                      {t(`stats.${key}`)}
                     </div>
                     <div className="text-[11px] font-bold tracking-[0.06em] uppercase text-ink/60 tabular-nums">
-                      Seviye {progress.level}
+                      {t('hub.levelValue', { level: progress.level })}
                     </div>
                   </div>
                 </div>
@@ -485,9 +526,12 @@ const HubView = ({
                 </div>
                 <div className="flex justify-between text-[11px] font-bold tracking-[0.06em] uppercase text-ink/65 tabular-nums">
                   <span>
-                    {progress.currentLevelXp} / {progress.xpForNextLevel} XP
+                    {t('hub.xpProgress', {
+                      current: progress.currentLevelXp,
+                      target: progress.xpForNextLevel,
+                    })}
                   </span>
-                  <span>%{progress.progressPercent}</span>
+                  <span>{formatPercentLocalized(progress.progressPercent, lang)}</span>
                 </div>
               </div>
             </button>
@@ -499,7 +543,7 @@ const HubView = ({
       <div className="nb-card p-4 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-lg font-bold tracking-[-0.02em] text-ink">
-            Son Aktiviteler
+            {t('hub.recentActivities.title')}
           </h2>
           <span className="text-[11px] font-bold tracking-[0.06em] uppercase tabular-nums px-2.5 py-0.5 rounded-lg bg-cream border-2 border-ink text-ink">
             {activityCountLabel}
@@ -509,10 +553,10 @@ const HubView = ({
         {activities.length === 0 ? (
           <div className="py-8 text-center space-y-1">
             <p className="font-display text-base font-bold text-ink">
-              Henüz aktivite kaydı yok
+              {t('hub.recentActivities.emptyTitle')}
             </p>
             <p className="text-sm text-ink/65">
-              Yukarıdaki hızlı aksiyonlarla ilk XP kaydını oluşturabilir veya demo verilerini yükleyebilirsin.
+              {t('hub.recentActivities.emptyDescription')}
             </p>
           </div>
         ) : (
@@ -521,6 +565,7 @@ const HubView = ({
               {visibleActivities.map((activity) => {
                 const meta = RPG_STAT_META[activity.category] || RPG_STAT_META.wealth;
                 const Icon = getRpgIcon(meta.icon);
+                const localized = resolveActivityDisplay(activity, t, locale);
                 return (
                   <li
                     key={activity.id}
@@ -535,20 +580,20 @@ const HubView = ({
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-display text-sm font-bold text-ink">
-                            {activity.title}
+                            {localized.title}
                           </span>
                           <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md bg-cream border border-ink/40 text-ink/80">
-                            {meta.label}
+                            {t(`stats.${activity.category}`)}
                           </span>
                         </div>
-                        {activity.description && (
+                        {localized.description && (
                           <p className="text-xs text-ink/70 font-medium mt-0.5 break-words">
-                            {activity.description}
+                            {localized.description}
                           </p>
                         )}
                         <div className="flex items-center gap-1 text-[11px] font-medium text-ink/55 mt-1">
                           <Clock className="w-3 h-3 shrink-0" />
-                          <span>{formatActivityTime(activity.timestamp)}</span>
+                          <span>{formatActivityTimeLocalized(activity.timestamp, locale, t)}</span>
                         </div>
                       </div>
                     </div>
@@ -570,12 +615,12 @@ const HubView = ({
                   {isExpanded ? (
                     <>
                       <ChevronUp className="w-4 h-4" />
-                      <span>Daha Az Göster</span>
+                      <span>{t('actions.showLess')}</span>
                     </>
                   ) : (
                     <>
                       <ChevronDown className="w-4 h-4" />
-                      <span>Tümünü Göster ({activities.length})</span>
+                      <span>{t('actions.showAll', { count: activities.length })}</span>
                     </>
                   )}
                 </button>

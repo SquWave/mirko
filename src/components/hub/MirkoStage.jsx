@@ -2,15 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { MEDIA } from '../../data/media';
 import { prefersReducedMotion } from '../../utils/motion';
-
-const POSE_ALT = {
-  idle: 'Mirko hazır ve enerjik duruyor',
-  wealth: 'Mirko finans başarısını kutluyor',
-  health: 'Mirko spor ve sağlık modunda',
-  knowledge: 'Mirko gözlükleri ve kitabıyla çalışıyor',
-  levelup: 'Mirko seviye atladığı için zıplayarak kutluyor',
-  tired: 'Mirko bugün henüz hareket olmadığı için uykulu görünüyor',
-};
+import { useLanguage } from '../../i18n/LanguageContext';
 
 const FLOATING_XP_COLORS = {
   wealth: 'bg-lime',
@@ -25,11 +17,12 @@ const MirkoStage = ({
   floatingXp = null,
   reactionKey = 0,
 }) => {
+  const { t } = useLanguage();
   const imageRef = useRef(null);
   const xpRef = useRef(null);
   const stageRef = useRef(null);
 
-  const imageAlt = POSE_ALT[pose] || POSE_ALT.idle;
+  const imageAlt = t(`mirko.alt.${pose}`) || t('mirko.alt.idle');
   const imageSrc = MEDIA.mascot[pose] || MEDIA.mascot.idle;
 
   // Trigger snappy GSAP bounce or celebratory jump when pose/reaction changes

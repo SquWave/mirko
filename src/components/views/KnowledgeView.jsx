@@ -26,7 +26,14 @@ import {
   BarChart3,
 } from 'lucide-react';
 import { useRpg } from '../../rpg/RpgContext';
-import { formatActivityTime } from '../../rpg/rpgDemoData';
+import { useLanguage } from '../../i18n/LanguageContext';
+import {
+  formatActivityTimeLocalized,
+  resolveFocusPresetLabel,
+  resolveFocusSessionDisplay,
+  resolveLearningTitle,
+  resolveLearningUnitLabel,
+} from '../../i18n/formatters';
 import { getLastSevenDays } from '../../data/healthData';
 import { FOCUS_PRESETS, LEARNING_TAGS, LEARNING_TAG_MAP } from '../../data/knowledgeData';
 import { useReducedMotion } from '../../utils/motion';
@@ -46,13 +53,13 @@ const formatTimer = (totalSeconds) => {
   return `${mins}:${secs}`;
 };
 
-const KnowledgeChartTooltip = ({ active, payload, label }) => {
+const KnowledgeChartTooltip = ({ active, payload, label, t, locale }) => {
   if (!active || !payload || !payload.length) return null;
   const minutes = payload[0].value ?? 0;
   return (
     <div className="nb-card-sm bg-card px-3 py-2 text-xs font-semibold text-ink">
       <div className="font-display font-bold mb-0.5">{label}</div>
-      <div>Toplam öğrenme: {minutes.toLocaleString('tr-TR')} dk</div>
+      <div>{t('knowledge.chart.tooltipLabel', { value: minutes.toLocaleString(locale) })}</div>
     </div>
   );
 };
@@ -64,6 +71,7 @@ const KnowledgeView = ({
   onDeleteLearningLog,
   onDeleteFocusSession,
 }) => {
+  const { locale, t } = useLanguage();
   const { statProgress } = useRpg();
   const knowledgeStat = statProgress.knowledge;
   const reducedMotion = useReducedMotion();
@@ -89,14 +97,14 @@ const KnowledgeView = ({
   const [logTag, setLogTag] = useState('reading');
   const [logTitle, setLogTitle] = useState('');
   const [logAmount, setLogAmount] = useState('25');
-  const [logUnit, setLogUnit] = useState('sayfa');
+  const [logUnit, setLogUnit] = useState('pages');
   const [logError, setLogError] = useState('');
 
   const handleApplyCustomMinutes = (e) => {
     e.preventDefault();
     const parsed = Number(customMinutes);
     if (!Number.isInteger(parsed) || parsed < 5 || parsed > 120) {
-      setCustomError('Lütfen 5 ile 120 arasında tam sayı dakika gir.');
+      setCustomError(t('knowledge.timer.customError'));
       return;
     }
     if (onSetCustomMinutes && onSetCustomMinutes(parsed)) {
@@ -110,6 +118,17 @@ const KnowledgeView = ({
     100,
     Math.round(((totalPresetSeconds - secondsLeft) / totalPresetSeconds) * 100)
   );
+  const timerState = isRunning
+    ? 'running'
+    : secondsLeft < totalPresetSeconds
+      ? 'paused'
+      : 'ready';
+  const timerStateLabel =
+    timerState === 'running'
+      ? t('knowledge.timer.stateRunning')
+      : timerState === 'paused'
+        ? t('knowledge.timer.statePaused')
+        : t('knowledge.timer.stateReady');
 
   const handleSelectTag = (tag) => {
     setLogTag(tag.key);
@@ -121,11 +140,11 @@ const KnowledgeView = ({
     const trimmedTitle = logTitle.trim();
     const amountValue = Math.round(Number(logAmount));
     if (!trimmedTitle) {
-      setLogError('Lütfen bir başlık gir.');
+      setLogError(t('knowledge.journal.errorTitleEmpty'));
       return;
     }
     if (!Number.isFinite(amountValue) || amountValue <= 0 || amountValue > 2000) {
-      setLogError('Lütfen geçerli bir miktar gir.');
+      setLogError(t('knowledge.journal.errorAmountInvalid'));
       return;
     }
 
@@ -137,7 +156,7 @@ const KnowledgeView = ({
     });
 
     setLogTitle('');
-    setLogAmount(logUnit === 'sayfa' ? '25' : '30');
+    setLogAmount(logUnit === 'pages' ? '25' : '30');
     setLogError('');
   };
 
@@ -154,7 +173,8 @@ const KnowledgeView = ({
 
   const weeklyChartData = useMemo(() => {
     const days = getLastSevenDays();
-    return days.map(({ dateKey, dayLabel, isToday }) => {
+    const daysShort = t('daysShort');
+    return days.map(({ dateKey, dayIndex, dayLabel, isToday }) => {
       const focusMin = (knowledgeData?.focusSessions || [])
         .filter((s) => s.dateKey === dateKey)
         .reduce((sum, s) => sum + (Number(s.durationMin) || 0), 0);
@@ -162,13 +182,15 @@ const KnowledgeView = ({
         .filter((l) => l.dateKey === dateKey)
         .reduce((sum, l) => sum + (Number(l.minutesEquivalent) || 0), 0);
 
+      const localizedDay = Array.isArray(daysShort) && daysShort[dayIndex] ? daysShort[dayIndex] : dayLabel;
+
       return {
         dateKey,
-        dayLabel: isToday ? 'Bugün' : dayLabel,
+        dayLabel: isToday ? t('time.today') : localizedDay,
         minutes: focusMin + logMin,
       };
     });
-  }, [knowledgeData]);
+  }, [knowledgeData, t]);
 
   const weeklyTotalMinutes = useMemo(
     () => weeklyChartData.reduce((sum, d) => sum + d.minutes, 0),
@@ -181,18 +203,20 @@ const KnowledgeView = ({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <span className="inline-block text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-lg bg-sun border-2 border-ink mb-1.5">
-            Zihinsel Gelişim
+            {t('knowledge.pill')}
           </span>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink">Bilgi</h1>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink">
+            {t('knowledge.heading')}
+          </h1>
           <p className="text-sm text-ink/70 font-medium mt-0.5">
-            Odak oturumlarını ve öğrenme günlüğünü tek yerde topla.
+            {t('knowledge.subtitle')}
           </p>
         </div>
 
-        <div className="nb-card-sm px-3.5 py-2 bg-sun/45 inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-ink self-start sm:self-auto shrink-0">
+        <div className="nb-card-sm px-3.5 py-2 bg-sun/45 inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-ink self-start sm:self-auto shrink-0 tabular-nums">
           <BookOpen className="w-4 h-4 shrink-0" />
           <span>
-            Bilgi Sv. {knowledgeStat.level} · {knowledgeStat.xp} XP
+            {t('knowledge.statBadge', { level: knowledgeStat.level, xp: knowledgeStat.xp })}
           </span>
         </div>
       </div>
@@ -208,10 +232,10 @@ const KnowledgeView = ({
               </div>
               <div className="min-w-0">
                 <h2 className="font-display text-lg font-bold text-ink leading-tight">
-                  Odak Zamanlayıcısı
+                  {t('knowledge.timer.title')}
                 </h2>
                 <p className="text-xs font-medium text-ink/65">
-                  Süre bitince otomatik kaydedilir ve Bilgi XP verir.
+                  {t('knowledge.timer.subtitle')}
                 </p>
               </div>
             </div>
@@ -222,8 +246,16 @@ const KnowledgeView = ({
                 className={`p-1.5 rounded-lg border-2 border-ink shadow-brutal-sm transition-colors ${
                   soundEnabled ? 'bg-card hover:bg-cream text-ink' : 'bg-cream text-ink/60'
                 }`}
-                title={soundEnabled ? 'Ses Açık (Kapat)' : 'Ses Kapalı (Aç)'}
-                aria-label={soundEnabled ? 'Ses Açık' : 'Ses Kapalı'}
+                title={
+                  soundEnabled
+                    ? t('knowledge.timer.soundOnTitle')
+                    : t('knowledge.timer.soundOffTitle')
+                }
+                aria-label={
+                  soundEnabled
+                    ? t('knowledge.timer.soundOnAria')
+                    : t('knowledge.timer.soundOffAria')
+                }
                 aria-pressed={soundEnabled}
               >
                 {soundEnabled ? (
@@ -260,7 +292,7 @@ const KnowledgeView = ({
                         : 'bg-cream border-ink/30 text-ink/70 hover:border-ink'
                     }`}
                   >
-                    {preset.label}
+                    {resolveFocusPresetLabel(preset, t)}
                   </button>
                 );
               })}
@@ -274,17 +306,17 @@ const KnowledgeView = ({
                   min="5"
                   max="120"
                   step="1"
-                  placeholder="Özel süre (5–120 dk)"
+                  placeholder={t('knowledge.timer.customPlaceholder')}
                   value={customMinutes}
                   onChange={(e) => setCustomMinutes(e.target.value)}
                   className="nb-input flex-1 min-w-0 py-1.5 px-2.5 text-xs tabular-nums"
-                  aria-label="Özel odak süresi (dakika)"
+                  aria-label={t('knowledge.timer.customAria')}
                 />
                 <button
                   type="submit"
                   className="nb-btn px-3 py-1.5 bg-sun hover:bg-sun/85 text-xs text-ink shrink-0"
                 >
-                  Ayarla
+                  {t('knowledge.timer.setButton')}
                 </button>
               </div>
               {customError && (
@@ -298,7 +330,7 @@ const KnowledgeView = ({
           {/* Topic Input */}
           <input
             type="text"
-            placeholder="Konu (isteğe bağlı, örn. Web Tasarımı)"
+            placeholder={t('knowledge.timer.topicPlaceholder')}
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
             className="nb-input w-full text-xs sm:text-sm"
@@ -308,8 +340,7 @@ const KnowledgeView = ({
           {/* Countdown Display */}
           <div className="nb-card-sm bg-cream p-5 text-center space-y-3">
             <div className="text-xs font-bold uppercase tracking-wider text-ink/65">
-              {activePreset.label}
-              {isRunning ? ' · Sürüyor' : ' · Hazır'}
+              {resolveFocusPresetLabel(activePreset, t)} · {timerStateLabel}
             </div>
             <div className="font-display text-5xl sm:text-6xl font-bold text-ink tracking-tight tabular-nums">
               {formatTimer(secondsLeft)}
@@ -334,12 +365,16 @@ const KnowledgeView = ({
               {isRunning ? (
                 <>
                   <Pause className="w-4 h-4 shrink-0" />
-                  <span>Duraklat</span>
+                  <span>{t('knowledge.timer.pauseButton')}</span>
                 </>
               ) : (
                 <>
                   <Play className="w-4 h-4 shrink-0" />
-                  <span>Başlat</span>
+                  <span>
+                    {timerState === 'paused'
+                      ? t('knowledge.timer.resumeButton')
+                      : t('knowledge.timer.startButton')}
+                  </span>
                 </>
               )}
             </button>
@@ -349,59 +384,68 @@ const KnowledgeView = ({
               className="nb-btn py-2.5 px-3 bg-card hover:bg-cream inline-flex items-center justify-center gap-1.5 text-sm text-ink"
             >
               <RotateCcw className="w-4 h-4 shrink-0" />
-              <span>Sıfırla</span>
+              <span>{t('knowledge.timer.resetButton')}</span>
             </button>
           </div>
 
           {/* Recent Focus Sessions */}
-          {recentFocusSessions.length > 0 && (
-            <div className="pt-2 border-t-2 border-ink/10 space-y-1.5">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-ink/60">
-                Son Odak Oturumları
-              </div>
-              <ul className="space-y-1.5">
-                {recentFocusSessions.map((session) => (
-                  <li
-                    key={session.id}
-                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-cream border border-ink/30 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <div className="font-display font-bold text-ink truncate">
-                        {session.topic || session.label}
-                      </div>
-                      <div className="text-[10px] text-ink/55">
-                        {formatActivityTime(session.timestamp)}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="font-display font-bold text-ink">
-                        {session.durationMin} dk
-                      </span>
-                      {onDeleteFocusSession && (
-                        <button
-                          type="button"
-                          onClick={() => onDeleteFocusSession(session.id)}
-                          className="p-1 rounded-lg hover:bg-coral/40 text-ink/60 hover:text-ink shrink-0"
-                          aria-label={`${session.topic || session.label} oturumunu sil`}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
+          <div className="pt-2 border-t-2 border-ink/10 space-y-1.5">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-ink/60">
+              {t('knowledge.timer.recentTitle')}
             </div>
-          )}
+            {recentFocusSessions.length === 0 ? (
+              <div className="px-3 py-2.5 rounded-xl bg-cream border-2 border-dashed border-ink/25 text-center text-xs font-medium text-ink/65">
+                {t('knowledge.timer.emptySessions')}
+              </div>
+            ) : (
+              <ul className="space-y-1.5">
+                {recentFocusSessions.map((session) => {
+                  const display = resolveFocusSessionDisplay(session, t);
+                  return (
+                    <li
+                      key={session.id}
+                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-cream border border-ink/30 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-display font-bold text-ink truncate">
+                          {display.title}
+                        </div>
+                        <div className="text-[10px] text-ink/55">
+                          {formatActivityTimeLocalized(session.timestamp, locale, t)}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="font-display font-bold text-ink tabular-nums">
+                          {t('knowledge.timer.durationValue', { value: session.durationMin })}
+                        </span>
+                        {onDeleteFocusSession && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteFocusSession(session.id)}
+                            className="p-1 rounded-lg hover:bg-coral/40 text-ink/60 hover:text-ink shrink-0"
+                            aria-label={t('knowledge.timer.deleteAria', { title: display.title })}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
         </section>
 
         {/* Learning Log */}
         <section className="nb-card p-4 sm:p-5 bg-card lg:col-span-7 h-full flex flex-col gap-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="font-display text-lg font-bold text-ink">Öğrenme Günlüğü</h2>
+              <h2 className="font-display text-lg font-bold text-ink">
+                {t('knowledge.journal.title')}
+              </h2>
               <p className="text-xs text-ink/70 font-medium">
-                Kitap, ders, yabancı dil, yeni beceri ve araştırma kayıtların.
+                {t('knowledge.journal.subtitle')}
               </p>
             </div>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-lime border border-ink text-[11px] font-bold text-ink shrink-0">
@@ -428,7 +472,7 @@ const KnowledgeView = ({
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span>{tag.label}</span>
+                    <span>{t(`knowledge.tags.${tag.key}`)}</span>
                   </button>
                 );
               })}
@@ -437,7 +481,7 @@ const KnowledgeView = ({
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
               <input
                 type="text"
-                placeholder="Başlık (örn. Atomik Alışkanlıklar)"
+                placeholder={t('knowledge.journal.titlePlaceholder')}
                 value={logTitle}
                 onChange={(e) => setLogTitle(e.target.value)}
                 className="nb-input w-full sm:col-span-6 text-xs sm:text-sm"
@@ -447,19 +491,19 @@ const KnowledgeView = ({
                 type="number"
                 min="1"
                 max="2000"
-                placeholder="Miktar"
+                placeholder={t('knowledge.journal.amountPlaceholder')}
                 value={logAmount}
                 onChange={(e) => setLogAmount(e.target.value)}
-                className="nb-input w-full sm:col-span-3 text-xs sm:text-sm"
+                className="nb-input w-full sm:col-span-3 text-xs sm:text-sm tabular-nums"
               />
               <select
                 value={logUnit}
                 onChange={(e) => setLogUnit(e.target.value)}
                 className="nb-input w-full sm:col-span-3 text-xs sm:text-sm"
-                aria-label="Birim seç"
+                aria-label={t('knowledge.journal.unitAria')}
               >
-                <option value="dk">dk</option>
-                <option value="sayfa">sayfa</option>
+                <option value="minutes">{t('knowledge.units.minutes')}</option>
+                <option value="pages">{t('knowledge.units.pages')}</option>
               </select>
             </div>
 
@@ -473,28 +517,32 @@ const KnowledgeView = ({
               type="submit"
               className="nb-btn w-full sm:w-auto px-5 py-2 bg-sun hover:bg-sun/85 text-sm text-ink"
             >
-              Kaydı Ekle (+25 XP)
+              {t('knowledge.journal.submitButton')}
             </button>
           </form>
 
           {/* Recent Entries */}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="font-display text-sm font-bold text-ink">Son Kayıtlar</h3>
-              <span className="text-xs font-bold px-2 py-0.5 rounded-lg bg-cream border border-ink text-ink">
-                {recentLearningLogs.length} kayıt
+              <h3 className="font-display text-sm font-bold text-ink">
+                {t('knowledge.journal.recentTitle')}
+              </h3>
+              <span className="text-xs font-bold px-2 py-0.5 rounded-lg bg-cream border border-ink text-ink tabular-nums">
+                {t('knowledge.journal.countLabel', { count: recentLearningLogs.length })}
               </span>
             </div>
 
             {recentLearningLogs.length === 0 ? (
               <div className="py-6 px-4 rounded-xl bg-cream border-2 border-dashed border-ink/25 text-center text-xs sm:text-sm font-medium text-ink/65">
-                Henüz öğrenme kaydı yok. Yukarıdaki formdan ilk çalışmanı ekle.
+                {t('knowledge.journal.empty')}
               </div>
             ) : (
               <ul className="divide-y-2 divide-ink/10">
                 {recentLearningLogs.map((entry) => {
                   const tagMeta = LEARNING_TAG_MAP[entry.tag] || LEARNING_TAGS[0];
                   const TagIcon = LEARNING_ICON_MAP[tagMeta.icon] || BookOpen;
+                  const localizedTitle = resolveLearningTitle(entry, t);
+                  const localizedUnit = resolveLearningUnitLabel(entry.amountUnit, t);
                   return (
                     <li
                       key={entry.id}
@@ -509,20 +557,20 @@ const KnowledgeView = ({
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="font-display text-sm font-bold text-ink break-words">
-                              {entry.title}
+                              {localizedTitle}
                             </span>
                             <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-cream border border-ink/40 text-ink">
-                              {tagMeta.label}
+                              {t(`knowledge.tags.${tagMeta.key}`)}
                             </span>
                           </div>
                           <div className="flex items-center gap-2 text-[11px] text-ink/55 font-medium mt-0.5">
                             <span className="inline-flex items-center gap-1">
                               <Clock className="w-3 h-3 shrink-0" />
-                              {formatActivityTime(entry.timestamp)}
+                              {formatActivityTimeLocalized(entry.timestamp, locale, t)}
                             </span>
                             <span>·</span>
-                            <span className="font-bold text-ink/75">
-                              {entry.amountValue} {entry.amountUnit}
+                            <span className="font-bold text-ink/75 tabular-nums">
+                              {entry.amountValue} {localizedUnit}
                             </span>
                           </div>
                         </div>
@@ -531,7 +579,7 @@ const KnowledgeView = ({
                         type="button"
                         onClick={() => onDeleteLearningLog(entry.id)}
                         className="p-1.5 rounded-lg border-2 border-transparent hover:border-ink hover:bg-coral/40 text-ink/60 hover:text-ink transition-colors shrink-0"
-                        aria-label={`${entry.title} kaydını sil`}
+                        aria-label={t('knowledge.journal.deleteAria', { title: localizedTitle })}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -549,10 +597,12 @@ const KnowledgeView = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <BarChart3 className="w-4 h-4 text-ink shrink-0" />
-            <h2 className="font-display text-lg font-bold text-ink">Haftalık Öğrenme</h2>
+            <h2 className="font-display text-lg font-bold text-ink">
+              {t('knowledge.chart.title')}
+            </h2>
           </div>
-          <span className="font-display text-xs font-bold px-2.5 py-1 rounded-lg bg-sun/60 border-2 border-ink text-ink">
-            Toplam: {weeklyTotalMinutes.toLocaleString('tr-TR')} dk
+          <span className="font-display text-xs font-bold px-2.5 py-1 rounded-lg bg-sun/60 border-2 border-ink text-ink tabular-nums">
+            {t('knowledge.chart.totalPill', { value: weeklyTotalMinutes.toLocaleString(locale) })}
           </span>
         </div>
 
@@ -575,7 +625,7 @@ const KnowledgeView = ({
                 tickLine={false}
               />
               <Tooltip
-                content={<KnowledgeChartTooltip />}
+                content={<KnowledgeChartTooltip t={t} locale={locale} />}
                 cursor={{ fill: '#B8F36B', fillOpacity: 0.28 }}
               />
               <Bar
@@ -591,7 +641,7 @@ const KnowledgeView = ({
         </div>
 
         <p className="text-xs font-medium text-ink/65">
-          Son 7 gündeki tamamlanan odak oturumları ve öğrenme günlüğü kayıtlarının toplam dakikası (sayfa kayıtları ~1,5 dk/sayfa olarak hesaplanır).
+          {t('knowledge.chart.caption')}
         </p>
       </section>
     </div>

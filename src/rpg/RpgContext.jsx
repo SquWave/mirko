@@ -51,6 +51,8 @@ export const RpgProvider = ({ children }) => {
    *   xp: number,
    *   source?: string,
    *   sourceId?: string | number,
+   *   demoKey?: string,
+   *   demoParams?: Record<string, string | number>,
    *   timestamp?: string,
    * }} payload
    * @returns {import('./rpgConfig').RpgActionResult | null}
@@ -108,6 +110,8 @@ export const RpgProvider = ({ children }) => {
       ...(payload.sourceId !== undefined && payload.sourceId !== null
         ? { sourceId: String(payload.sourceId) }
         : {}),
+      ...(payload.demoKey ? { demoKey: payload.demoKey } : {}),
+      ...(payload.demoParams ? { demoParams: payload.demoParams } : {}),
     };
 
     const nextActivities = [activity, ...current.activities].slice(0, MAX_ACTIVITY_HISTORY);

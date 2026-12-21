@@ -22,6 +22,8 @@
  * @property {string} timestamp
  * @property {string} [source]
  * @property {string} [sourceId]
+ * @property {string} [demoKey]
+ * @property {Record<string, string | number>} [demoParams]
  *
  * @typedef {Object} UnlockedBadgeRecord
  * @property {string} id

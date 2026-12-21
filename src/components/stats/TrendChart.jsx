@@ -9,6 +9,9 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 
+import { formatCurrency } from '../../utils/formatters';
+import { useLanguage } from '../../i18n/LanguageContext';
+
 const safeNumber = (val) => {
   if (typeof val === 'number') return val;
   if (!val) return 0;
@@ -19,17 +22,15 @@ const safeNumber = (val) => {
   return Number(strVal) || 0;
 };
 
-const TrendTooltip = ({ active, payload, privacyMode }) => {
+const TrendTooltip = ({ active, payload, privacyMode, locale }) => {
   if (active && payload && payload.length) {
     const item = payload[0].payload;
-    const date = item.rawDate.toLocaleDateString('tr-TR');
-    const value = privacyMode
-      ? '₺***'
-      : new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(item.balance);
+    const date = item.rawDate.toLocaleDateString(locale);
+    const value = formatCurrency(item.balance, privacyMode, locale);
 
     return (
       <div className="nb-card-sm px-3 py-2 bg-card">
-        <p className="font-display font-bold text-sm text-ink">{value}</p>
+        <p className="font-display font-bold text-sm text-ink tabular-nums">{value}</p>
         <p className="text-[11px] font-medium text-ink/70">{date}</p>
       </div>
     );
@@ -43,6 +44,7 @@ const TrendChart = ({
   currentBalance = 0,
   privacyMode = false,
 }) => {
+  const { lang, locale, t } = useLanguage();
   const data = useMemo(() => {
     if (transactions.length === 0) return [];
 
@@ -92,9 +94,7 @@ const TrendChart = ({
       const dayStats = transactionsByDate[dateKey] || { income: 0, expense: 0 };
 
       trendData.push({
-        date: `${String(currentDate.getDate()).padStart(2, '0')}.${String(
-          currentDate.getMonth() + 1
-        ).padStart(2, '0')}`,
+        date: currentDate.toLocaleDateString(locale, { day: '2-digit', month: '2-digit' }),
         rawDate: new Date(currentDate),
         balance: runningBalance,
       });
@@ -105,7 +105,7 @@ const TrendChart = ({
     }
 
     return trendData.sort((a, b) => a.rawDate - b.rawDate);
-  }, [transactions, accounts, currentBalance]);
+  }, [transactions, accounts, currentBalance, locale]);
 
   const totalChange = useMemo(() => {
     if (data.length === 0) return 0;
@@ -114,15 +114,27 @@ const TrendChart = ({
 
   const percentageChange = useMemo(() => {
     if (data.length === 0 || data[0].balance === 0) return 0;
-    return ((totalChange / Math.abs(data[0].balance)) * 100).toFixed(1);
+    return Math.round((totalChange / Math.abs(data[0].balance)) * 1000) / 10;
   }, [data, totalChange]);
+
+  const pctBadgeText = useMemo(() => {
+    if (privacyMode) return '***';
+    const sign = totalChange >= 0 ? '+' : '-';
+    const absText = Math.abs(percentageChange).toLocaleString(locale, {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    });
+    return lang === 'tr' ? `${sign}%${absText}` : `${sign}${absText}%`;
+  }, [privacyMode, totalChange, percentageChange, locale, lang]);
 
   if (data.length === 0) {
     return (
       <div className="nb-card p-6 h-80 flex flex-col justify-between">
-        <h3 className="font-display text-lg font-bold text-ink">Bakiye Eğilimi</h3>
+        <h3 className="font-display text-lg font-bold text-ink">
+          {t('wealth.analytics.trendTitle')}
+        </h3>
         <div className="flex-1 flex items-center justify-center text-sm font-medium text-ink/60">
-          Görüntülenecek veri yok.
+          {t('wealth.analytics.trendEmpty')}
         </div>
       </div>
     );
@@ -132,23 +144,23 @@ const TrendChart = ({
     <div className="nb-card p-5 sm:p-6">
       <div className="flex justify-between items-start gap-3 mb-5">
         <div>
-          <h3 className="font-display text-lg font-bold text-ink">Bakiye Eğilimi</h3>
-          <p className="text-xs font-medium text-ink/65">Seçili dönem içi bakiye değişimi</p>
+          <h3 className="font-display text-lg font-bold text-ink">
+            {t('wealth.analytics.trendTitle')}
+          </h3>
+          <p className="text-xs font-medium text-ink/65">
+            {t('wealth.analytics.trendSubtitle')}
+          </p>
         </div>
         <div className="text-right shrink-0">
-          <div className="font-display text-xl font-bold text-ink">
-            {privacyMode
-              ? '₺***'
-              : new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(
-                  currentBalance
-                )}
+          <div className="font-display text-xl font-bold text-ink tabular-nums">
+            {formatCurrency(currentBalance, privacyMode, locale)}
           </div>
           <div
-            className={`text-xs font-bold px-2 py-0.5 rounded-lg border-2 border-ink inline-block mt-1 ${
+            className={`text-xs font-bold px-2 py-0.5 rounded-lg border-2 border-ink inline-block mt-1 tabular-nums ${
               totalChange >= 0 ? 'bg-lime text-ink' : 'bg-coral text-ink'
             }`}
           >
-            {privacyMode ? '***' : `${totalChange >= 0 ? '+' : ''}%${percentageChange}`}
+            {pctBadgeText}
           </div>
         </div>
       </div>
@@ -179,14 +191,14 @@ const TrendChart = ({
               tickFormatter={(value) =>
                 privacyMode
                   ? '***'
-                  : new Intl.NumberFormat('tr-TR', {
+                  : new Intl.NumberFormat(locale, {
                       notation: 'compact',
                       compactDisplay: 'short',
                     }).format(value)
               }
             />
             <Tooltip
-              content={<TrendTooltip privacyMode={privacyMode} />}
+              content={<TrendTooltip privacyMode={privacyMode} locale={locale} />}
               cursor={{ stroke: '#202020', strokeWidth: 1.5 }}
             />
             <Area

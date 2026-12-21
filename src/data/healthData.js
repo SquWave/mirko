@@ -18,7 +18,16 @@ export const HEALTH_TAG_MAP = Object.fromEntries(
 );
 
 export const EXERCISE_QUICK_SUGGESTIONS = ['Yürüyüş', 'Koşu', 'Antrenman', 'Esneme'];
+export const EXERCISE_SUGGESTION_KEYS = ['walking', 'running', 'workout', 'stretching'];
 export const NUTRITION_MEAL_OPTIONS = ['Kahvaltı', 'Öğle', 'Akşam', 'Ara Öğün'];
+export const NUTRITION_MEAL_KEYS = ['breakfast', 'lunch', 'dinner', 'snack'];
+
+const LEGACY_MEAL_MAP = {
+  Kahvaltı: 'breakfast',
+  Öğle: 'lunch',
+  Akşam: 'dinner',
+  'Ara Öğün': 'snack',
+};
 
 /**
  * Clamp a water goal into the supported [1000, 5000] ml range in 250 ml increments.
@@ -50,9 +59,11 @@ export const getLastSevenDays = () => {
     const dateKey = shiftDateKey(todayKey, offset);
     const [year, month, day] = dateKey.split('-').map(Number);
     const date = new Date(year, month - 1, day, 12, 0, 0, 0);
+    const dayIndex = date.getDay();
     return {
       dateKey,
-      dayLabel: TURKISH_DAY_SHORT[date.getDay()],
+      dayIndex,
+      dayLabel: TURKISH_DAY_SHORT[dayIndex],
       isToday: offset === 0,
     };
   });
@@ -92,6 +103,7 @@ export const createDemoHealthData = () => {
   const sleepLogs = [
     {
       id: 'sleep_demo_1',
+      demoKey: 'sleep_1',
       hours: 7.5,
       note: 'Erken yattım, dinlenmiş uyandım',
       dateKey: keyFor(1),
@@ -99,6 +111,7 @@ export const createDemoHealthData = () => {
     },
     {
       id: 'sleep_demo_2',
+      demoKey: 'sleep_2',
       hours: 6.5,
       note: 'Proje teslimi öncesi biraz geç kaldım',
       dateKey: keyFor(2),
@@ -106,6 +119,7 @@ export const createDemoHealthData = () => {
     },
     {
       id: 'sleep_demo_3',
+      demoKey: 'sleep_3',
       hours: 8,
       note: 'Hafta içi en iyi uyku düzeni',
       dateKey: keyFor(3),
@@ -113,6 +127,7 @@ export const createDemoHealthData = () => {
     },
     {
       id: 'sleep_demo_4',
+      demoKey: 'sleep_4',
       hours: 7,
       note: 'Normal tempo',
       dateKey: keyFor(4),
@@ -120,6 +135,7 @@ export const createDemoHealthData = () => {
     },
     {
       id: 'sleep_demo_5',
+      demoKey: 'sleep_5',
       hours: 6,
       note: 'Kısa uyku, öğleden sonra dinlendim',
       dateKey: keyFor(5),
@@ -127,6 +143,7 @@ export const createDemoHealthData = () => {
     },
     {
       id: 'sleep_demo_6',
+      demoKey: 'sleep_6',
       hours: 7.5,
       note: 'Düzenli hafta sonu uykusu',
       dateKey: keyFor(6),
@@ -137,6 +154,7 @@ export const createDemoHealthData = () => {
   const activityLogs = [
     {
       id: 'hact_demo_1',
+      demoKey: 'hact_1',
       tag: 'exercise',
       title: 'Yürüyüş',
       durationMin: 35,
@@ -146,8 +164,9 @@ export const createDemoHealthData = () => {
     },
     {
       id: 'hact_demo_2',
+      demoKey: 'hact_2',
       tag: 'nutrition',
-      mealType: 'Öğle',
+      mealType: 'lunch',
       title: 'Izgara tavuk ve salata',
       note: '',
       dateKey: keyFor(2),
@@ -155,6 +174,7 @@ export const createDemoHealthData = () => {
     },
     {
       id: 'hact_demo_3',
+      demoKey: 'hact_3',
       tag: 'exercise',
       title: 'Yürüyüş',
       durationMin: 45,
@@ -164,6 +184,7 @@ export const createDemoHealthData = () => {
     },
     {
       id: 'hact_demo_4',
+      demoKey: 'hact_4',
       tag: 'exercise',
       title: 'Antrenman',
       durationMin: 35,
@@ -173,8 +194,9 @@ export const createDemoHealthData = () => {
     },
     {
       id: 'hact_demo_5',
+      demoKey: 'hact_5',
       tag: 'nutrition',
-      mealType: 'Kahvaltı',
+      mealType: 'breakfast',
       title: 'Yulaf, yoğurt ve meyve',
       note: '',
       dateKey: keyFor(6),
@@ -192,11 +214,16 @@ export const createDemoHealthData = () => {
 
 const normalizeActivityLog = (item) => {
   if (!item || typeof item !== 'object') return item;
+  let next = item;
   // Migrate legacy 'walking' entries seamlessly to 'exercise'
-  if (item.tag === 'walking') {
-    return { ...item, tag: 'exercise' };
+  if (next.tag === 'walking') {
+    next = { ...next, tag: 'exercise' };
   }
-  return item;
+  // Migrate legacy Turkish mealType strings to canonical keys
+  if (next.mealType && LEGACY_MEAL_MAP[next.mealType]) {
+    next = { ...next, mealType: LEGACY_MEAL_MAP[next.mealType] };
+  }
+  return next;
 };
 
 const normalizeHealthData = (raw) => {

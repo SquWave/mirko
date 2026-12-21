@@ -16,8 +16,12 @@ import {
   getInstallmentContribution,
 } from '../../utils/creditCardUtils';
 import EmptyState from '../common/EmptyState';
+import { getSubcategoryName } from '../../data/defaultCategories';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { resolveAccountName, resolveTransactionDescription } from '../../i18n/formatters';
 
 const CreditCardStatements = ({ transactions = [], accounts = [], privacyMode = false }) => {
+  const { lang, locale, t } = useLanguage();
   const [expandedCard, setExpandedCard] = useState(null);
   const [expandedPeriods, setExpandedPeriods] = useState(new Set());
 
@@ -160,11 +164,11 @@ const CreditCardStatements = ({ transactions = [], accounts = [], privacyMode = 
         periodTransactions.sort((a, b) => new Date(b.date) - new Date(a.date));
 
         const total = Math.round((singleTotal + installmentTotal - periodIncome) * 100) / 100;
-        const startStr = period.start.toLocaleDateString('tr-TR', {
+        const startStr = period.start.toLocaleDateString(locale, {
           day: 'numeric',
           month: 'short',
         });
-        const endStr = period.end.toLocaleDateString('tr-TR', {
+        const endStr = period.end.toLocaleDateString(locale, {
           day: 'numeric',
           month: 'short',
           year: 'numeric',
@@ -210,14 +214,14 @@ const CreditCardStatements = ({ transactions = [], accounts = [], privacyMode = 
     });
 
     return result;
-  }, [creditCards, transactions]);
+  }, [creditCards, transactions, locale]);
 
   if (creditCards.length === 0) {
     return (
       <EmptyState
         icon={CreditCard}
-        title="Kayıtlı Kredi Kartı Yok"
-        description="Cüzdan sekmesinden kredi kartı eklediğinde dönem ekstreleri ve taksit planları burada görünecek."
+        title={t('wealth.statements.emptyTitle')}
+        description={t('wealth.statements.emptyDescription')}
       />
     );
   }
@@ -235,7 +239,9 @@ const CreditCardStatements = ({ transactions = [], accounts = [], privacyMode = 
         <div className="p-1.5 rounded-lg border-2 border-ink bg-card">
           <CreditCard className="w-4 h-4 text-ink" />
         </div>
-        <h3 className="font-display text-lg font-bold text-ink">Kart Ekstreleri</h3>
+        <h3 className="font-display text-lg font-bold text-ink">
+          {t('wealth.statements.title')}
+        </h3>
       </div>
 
       <div className="divide-y-2 divide-ink/15">
@@ -261,20 +267,24 @@ const CreditCardStatements = ({ transactions = [], accounts = [], privacyMode = 
                   )}
                   <div className="text-left min-w-0">
                     <div className="font-display font-bold text-sm text-ink truncate">
-                      {card.name}
+                      {resolveAccountName(card, t)}
                     </div>
-                    <div className="text-[11px] font-medium text-ink/65">
-                      Limit: {privacyMode ? '₺***' : formatCurrency(limit)} • Kesim:{' '}
-                      {card.statementDay}. gün
+                    <div className="text-[11px] font-medium text-ink/65 tabular-nums">
+                      {t('wealth.statements.limitCutLabel', {
+                        limit: formatCurrency(limit, privacyMode, locale),
+                        day: card.statementDay,
+                      })}
                     </div>
                   </div>
                 </div>
                 {currentPeriod && (
                   <div className="text-right shrink-0 ml-2">
-                    <div className="font-display text-sm font-bold px-2 py-0.5 rounded-lg border-2 border-ink bg-coral text-ink">
-                      {privacyMode ? '₺***' : formatCurrency(currentPeriod.total)}
+                    <div className="font-display text-sm font-bold px-2 py-0.5 rounded-lg border-2 border-ink bg-coral text-ink tabular-nums">
+                      {formatCurrency(currentPeriod.total, privacyMode, locale)}
                     </div>
-                    <div className="text-[10px] font-semibold text-ink/65 mt-0.5">bu dönem</div>
+                    <div className="text-[10px] font-semibold text-ink/65 mt-0.5">
+                      {t('wealth.statements.thisPeriod')}
+                    </div>
                   </div>
                 )}
               </button>
@@ -284,10 +294,10 @@ const CreditCardStatements = ({ transactions = [], accounts = [], privacyMode = 
                   {avgSpending > 0 && (
                     <div className="px-4 py-2 bg-card border-b border-ink/15 flex items-center justify-between">
                       <span className="text-xs font-medium text-ink/70">
-                        Ortalama dönem harcaması
+                        {t('wealth.statements.avgSpending')}
                       </span>
-                      <span className="font-display text-xs font-bold text-ink">
-                        {privacyMode ? '₺***' : formatCurrency(avgSpending)}
+                      <span className="font-display text-xs font-bold text-ink tabular-nums">
+                        {formatCurrency(avgSpending, privacyMode, locale)}
                       </span>
                     </div>
                   )}
@@ -328,30 +338,44 @@ const CreditCardStatements = ({ transactions = [], accounts = [], privacyMode = 
                               <div className="flex items-center gap-2 flex-wrap">
                                 {period.isCurrent && (
                                   <span className="text-[10px] font-bold text-ink bg-sun border border-ink px-1.5 py-0.2 rounded">
-                                    GÜNCEL
+                                    {t('wealth.statements.currentBadge')}
                                   </span>
                                 )}
                                 {period.isFuture && (
                                   <span className="text-[10px] font-bold text-ink bg-lime border border-ink px-1.5 py-0.2 rounded">
-                                    GELECEK
+                                    {t('wealth.statements.futureBadge')}
                                   </span>
                                 )}
                                 <span className="text-sm font-bold text-ink">{period.label}</span>
                               </div>
-                              <div className="flex items-center gap-2 mt-0.5 flex-wrap text-[11px] font-medium text-ink/70">
+                              <div className="flex items-center gap-2 mt-0.5 flex-wrap text-[11px] font-medium text-ink/70 tabular-nums">
                                 <span>
-                                  {period.txCount > 0 ? `${period.txCount} işlem` : 'İşlem yok'}
+                                  {period.txCount > 0
+                                    ? t('wealth.statements.txCount', { count: period.txCount })
+                                    : t('wealth.statements.noTx')}
                                 </span>
                                 {period.installmentTotal > 0 && (
                                   <span>
-                                    • Taksit:{' '}
-                                    {privacyMode ? '₺***' : formatCurrency(period.installmentTotal)}
+                                    •{' '}
+                                    {t('wealth.statements.installmentShort', {
+                                      amount: formatCurrency(
+                                        period.installmentTotal,
+                                        privacyMode,
+                                        locale
+                                      ),
+                                    })}
                                   </span>
                                 )}
                                 {period.incomeTotal > 0 && (
                                   <span>
-                                    • İade/Gelir:{' '}
-                                    {privacyMode ? '₺***' : formatCurrency(period.incomeTotal)}
+                                    •{' '}
+                                    {t('wealth.statements.refundShort', {
+                                      amount: formatCurrency(
+                                        period.incomeTotal,
+                                        privacyMode,
+                                        locale
+                                      ),
+                                    })}
                                   </span>
                                 )}
                               </div>
@@ -362,12 +386,10 @@ const CreditCardStatements = ({ transactions = [], accounts = [], privacyMode = 
                             {!period.isCurrent &&
                               !period.isFuture &&
                               getTrendIcon(period.total, avgSpending)}
-                            <span className="font-display text-sm font-bold text-ink">
+                            <span className="font-display text-sm font-bold text-ink tabular-nums">
                               {period.total === 0
                                 ? '–'
-                                : privacyMode
-                                ? '₺***'
-                                : formatCurrency(period.total)}
+                                : formatCurrency(period.total, privacyMode, locale)}
                             </span>
                           </div>
                         </button>
@@ -376,78 +398,90 @@ const CreditCardStatements = ({ transactions = [], accounts = [], privacyMode = 
                           <div className="bg-card border-t border-ink/15 px-4 py-2">
                             {period.transactions.length === 0 ? (
                               <div className="text-xs text-ink/60 py-3 text-center font-medium">
-                                Bu döneme ait kayıt bulunmuyor.
+                                {t('wealth.statements.emptyPeriod')}
                               </div>
                             ) : (
                               <div className="divide-y divide-ink/10">
-                                {period.transactions.map((tx, txIdx) => (
-                                  <div
-                                    key={tx.id ? `${tx.id}-${txIdx}` : txIdx}
-                                    className="py-2.5 flex items-center justify-between gap-3"
-                                  >
-                                    <div className="min-w-0">
-                                      <div className="flex items-center gap-1.5 flex-wrap">
-                                        <span className="text-xs font-bold text-ink truncate">
-                                          {tx.category ||
-                                            (tx.type === 'income' ? 'Gelir / İade' : 'Harcama')}
-                                        </span>
-                                        {tx.isInstallment && (
-                                          <span className="text-[10px] font-bold bg-sun border border-ink text-ink px-1.5 py-0.2 rounded">
-                                            {tx.currentInstallment}/{tx.totalInstallments} Taksit
+                                {period.transactions.map((tx, txIdx) => {
+                                  const localizedDesc = resolveTransactionDescription(tx, t);
+                                  return (
+                                    <div
+                                      key={tx.id ? `${tx.id}-${txIdx}` : txIdx}
+                                      className="py-2.5 flex items-center justify-between gap-3"
+                                    >
+                                      <div className="min-w-0">
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                          <span className="text-xs font-bold text-ink truncate">
+                                            {tx.category
+                                              ? getSubcategoryName(tx.category, lang)
+                                              : tx.type === 'income'
+                                              ? t('wealth.statements.fallbackIncome')
+                                              : t('wealth.statements.fallbackExpense')}
                                           </span>
-                                        )}
-                                        {tx.postponeToNextStatement && (
-                                          <span className="text-[10px] font-bold bg-cream border border-ink text-ink px-1.5 py-0.2 rounded">
-                                            Sonraki Ekstre
-                                          </span>
-                                        )}
-                                        {tx.includeInPreviousStatement && (
-                                          <span className="text-[10px] font-bold bg-lime border border-ink text-ink px-1.5 py-0.2 rounded">
-                                            Önceki Ekstre
-                                          </span>
-                                        )}
-                                      </div>
-                                      <div className="flex items-center gap-1.5 mt-0.5 text-[11px] font-medium text-ink/65">
-                                        <span>
-                                          {new Date(tx.date).toLocaleDateString('tr-TR', {
-                                            day: 'numeric',
-                                            month: 'short',
-                                            year: 'numeric',
-                                          })}
-                                        </span>
-                                        {tx.description && (
-                                          <>
-                                            <span>•</span>
-                                            <span className="truncate max-w-[200px] sm:max-w-xs">
-                                              {tx.description}
+                                          {tx.isInstallment && (
+                                            <span className="text-[10px] font-bold bg-sun border border-ink text-ink px-1.5 py-0.2 rounded">
+                                              {t('wealth.statements.installmentBadge', {
+                                                current: tx.currentInstallment,
+                                                total: tx.totalInstallments,
+                                              })}
                                             </span>
-                                          </>
+                                          )}
+                                          {tx.postponeToNextStatement && (
+                                            <span className="text-[10px] font-bold bg-cream border border-ink text-ink px-1.5 py-0.2 rounded">
+                                              {t('wealth.quickTx.nextStatement')}
+                                            </span>
+                                          )}
+                                          {tx.includeInPreviousStatement && (
+                                            <span className="text-[10px] font-bold bg-lime border border-ink text-ink px-1.5 py-0.2 rounded">
+                                              {t('wealth.quickTx.prevStatement')}
+                                            </span>
+                                          )}
+                                        </div>
+                                        <div className="flex items-center gap-1.5 mt-0.5 text-[11px] font-medium text-ink/65">
+                                          <span>
+                                            {new Date(tx.date).toLocaleDateString(locale, {
+                                              day: 'numeric',
+                                              month: 'short',
+                                              year: 'numeric',
+                                            })}
+                                          </span>
+                                          {localizedDesc && (
+                                            <>
+                                              <span>•</span>
+                                              <span className="truncate max-w-[200px] sm:max-w-xs">
+                                                {localizedDesc}
+                                              </span>
+                                            </>
+                                          )}
+                                        </div>
+                                      </div>
+
+                                      <div className="text-right shrink-0">
+                                        <div
+                                          className={`text-xs font-bold px-1.5 py-0.5 rounded border border-ink tabular-nums ${
+                                            tx.type === 'income'
+                                              ? 'bg-lime text-ink'
+                                              : 'bg-coral text-ink'
+                                          }`}
+                                        >
+                                          {tx.type === 'income' ? '+' : '-'}
+                                          {formatCurrency(tx.periodAmount, privacyMode, locale)}
+                                        </div>
+                                        {tx.isInstallment && (tx.totalWithInterest || tx.amount) && (
+                                          <div className="text-[10px] font-medium text-ink/65 mt-0.5 tabular-nums">
+                                            {t('wealth.statements.totalLabel', {
+                                              amount: formatCurrency(
+                                                tx.totalWithInterest || tx.amount,
+                                                privacyMode,
+                                                locale
+                                              ),
+                                            })}
+                                          </div>
                                         )}
                                       </div>
                                     </div>
-
-                                    <div className="text-right shrink-0">
-                                      <div
-                                        className={`text-xs font-bold px-1.5 py-0.5 rounded border border-ink ${
-                                          tx.type === 'income'
-                                            ? 'bg-lime text-ink'
-                                            : 'bg-coral text-ink'
-                                        }`}
-                                      >
-                                        {tx.type === 'income' ? '+' : '-'}
-                                        {privacyMode ? '₺***' : formatCurrency(tx.periodAmount)}
-                                      </div>
-                                      {tx.isInstallment && (tx.totalWithInterest || tx.amount) && (
-                                        <div className="text-[10px] font-medium text-ink/65 mt-0.5">
-                                          Toplam:{' '}
-                                          {privacyMode
-                                            ? '₺***'
-                                            : formatCurrency(tx.totalWithInterest || tx.amount)}
-                                        </div>
-                                      )}
-                                    </div>
-                                  </div>
-                                ))}
+                                  );
+                                })}
                               </div>
                             )}
                           </div>

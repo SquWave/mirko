@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { Plus, ArrowUpCircle, ArrowDownCircle, ArrowRightCircle, ArrowRight, X } from 'lucide-react';
 import { formatCurrency, formatDateForInput } from '../../../utils/formatters';
+import { getCategoryName, getSubcategoryName } from '../../../data/defaultCategories';
+import { useLanguage } from '../../../i18n/LanguageContext';
+import { resolveAccountName, resolveTransactionDescription } from '../../../i18n/formatters';
 
 /**
  * Quick Transaction Widget
@@ -13,6 +16,7 @@ const QuickTransactionWidget = ({
   onAddTransaction,
   privacyMode = false,
 }) => {
+  const { lang, locale, t } = useLanguage();
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState({
     type: 'income',
@@ -110,12 +114,14 @@ const QuickTransactionWidget = ({
     <div className="nb-card overflow-hidden h-full flex flex-col">
       {/* Header */}
       <div className="p-4 flex justify-between items-center border-b-2 border-ink bg-cream">
-        <h3 className="font-display text-base font-bold text-ink">Hızlı İşlem &amp; Son Kayıtlar</h3>
+        <h3 className="font-display text-base font-bold text-ink">
+          {t('wealth.quickTx.title')}
+        </h3>
         <button
           type="button"
           onClick={() => setShowForm(!showForm)}
           className={`nb-btn p-2 ${showForm ? 'bg-coral text-ink' : 'bg-lime text-ink hover:bg-lime/85'}`}
-          aria-label={showForm ? 'Formu kapat' : 'Hızlı işlem ekle'}
+          aria-label={showForm ? t('wealth.quickTx.closeAria') : t('wealth.quickTx.openAria')}
         >
           {showForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
         </button>
@@ -133,7 +139,7 @@ const QuickTransactionWidget = ({
                 formData.type === 'income' ? 'bg-lime shadow-brutal-sm' : 'bg-card text-ink/70'
               }`}
             >
-              Gelir
+              {t('wealth.quickTx.income')}
             </button>
             <button
               type="button"
@@ -150,7 +156,7 @@ const QuickTransactionWidget = ({
                 formData.type === 'expense' ? 'bg-coral shadow-brutal-sm' : 'bg-card text-ink/70'
               }`}
             >
-              Gider
+              {t('wealth.quickTx.expense')}
             </button>
             <button
               type="button"
@@ -167,7 +173,7 @@ const QuickTransactionWidget = ({
                 formData.type === 'transfer' ? 'bg-sun shadow-brutal-sm' : 'bg-card text-ink/70'
               }`}
             >
-              Transfer
+              {t('wealth.quickTx.transfer')}
             </button>
           </div>
 
@@ -181,7 +187,7 @@ const QuickTransactionWidget = ({
             />
             <input
               type="number"
-              placeholder="Tutar"
+              placeholder={t('wealth.quickTx.amountPlaceholder')}
               value={formData.amount}
               onChange={(e) => setFormData((f) => ({ ...f, amount: e.target.value }))}
               className="nb-input flex-1 min-w-0"
@@ -198,12 +204,12 @@ const QuickTransactionWidget = ({
                 className="nb-input flex-1 min-w-0"
                 required
               >
-                <option value="">Kaynak</option>
+                <option value="">{t('wealth.quickTx.sourceAccount')}</option>
                 {accounts
                   .filter((acc) => acc.id !== formData.toAccountId && acc.type !== 'credit_card')
                   .map((acc) => (
                     <option key={acc.id} value={acc.id}>
-                      {acc.name}
+                      {resolveAccountName(acc, t)}
                     </option>
                   ))}
               </select>
@@ -214,12 +220,12 @@ const QuickTransactionWidget = ({
                 className="nb-input flex-1 min-w-0"
                 required
               >
-                <option value="">Hedef</option>
+                <option value="">{t('wealth.quickTx.targetAccount')}</option>
                 {accounts
                   .filter((acc) => acc.id !== formData.accountId && acc.type !== 'credit_card')
                   .map((acc) => (
                     <option key={acc.id} value={acc.id}>
-                      {acc.name}
+                      {resolveAccountName(acc, t)}
                     </option>
                   ))}
               </select>
@@ -231,10 +237,10 @@ const QuickTransactionWidget = ({
               className="nb-input w-full"
               required
             >
-              <option value="">Hesap Seç</option>
+              <option value="">{t('wealth.quickTx.selectAccount')}</option>
               {accounts.map((acc) => (
                 <option key={acc.id} value={acc.id}>
-                  {acc.name}
+                  {resolveAccountName(acc, t)}
                 </option>
               ))}
             </select>
@@ -247,12 +253,12 @@ const QuickTransactionWidget = ({
               onChange={(e) => setFormData((f) => ({ ...f, category: e.target.value }))}
               className="nb-input w-full"
             >
-              <option value="">Kategori Seç</option>
+              <option value="">{t('wealth.quickTx.selectCategory')}</option>
               {(formData.type === 'expense' ? expenseCategories : incomeCategories).map((cat) => (
-                <optgroup key={cat.id} label={cat.name}>
+                <optgroup key={cat.id} label={getCategoryName(cat, lang)}>
                   {cat.subcategories?.map((sub) => (
                     <option key={sub} value={sub}>
-                      {sub}
+                      {getSubcategoryName(sub, lang)}
                     </option>
                   ))}
                 </optgroup>
@@ -263,7 +269,7 @@ const QuickTransactionWidget = ({
           {/* Description */}
           <input
             type="text"
-            placeholder="Açıklama"
+            placeholder={t('wealth.quickTx.descriptionPlaceholder')}
             value={formData.description}
             onChange={(e) => setFormData((f) => ({ ...f, description: e.target.value }))}
             className="nb-input w-full"
@@ -292,7 +298,7 @@ const QuickTransactionWidget = ({
                       }
                       className="w-4 h-4 accent-ink shrink-0"
                     />
-                    <span>Önceki ekstreye dahil et</span>
+                    <span>{t('wealth.quickTx.includePrevLabel')}</span>
                   </label>
                 )}
                 <label className="flex items-center gap-2 cursor-pointer p-2 bg-card border-2 border-ink rounded-xl text-xs font-medium text-ink">
@@ -310,13 +316,13 @@ const QuickTransactionWidget = ({
                     }
                     className="w-4 h-4 accent-ink shrink-0"
                   />
-                  <span>Sonraki ekstreye dahil et (Provizyon)</span>
+                  <span>{t('wealth.quickTx.postponeNextLabel')}</span>
                 </label>
               </div>
             )}
 
           <button type="submit" className="nb-btn w-full py-2.5 bg-lime text-ink text-sm font-display">
-            Kaydet
+            {t('wealth.quickTx.save')}
           </button>
         </form>
       )}
@@ -325,47 +331,53 @@ const QuickTransactionWidget = ({
       <div className="divide-y-2 divide-ink/15">
         {recentTransactions.length === 0 ? (
           <div className="p-6 text-center text-ink/60 text-sm font-medium">
-            Henüz işlem kaydı yok
+            {t('wealth.quickTx.empty')}
           </div>
         ) : (
-          recentTransactions.map((tx) => (
-            <div key={tx.id} className="p-3.5 flex items-center gap-3 hover:bg-cream/60 transition-colors">
-              {getTypeIcon(tx.type)}
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-semibold text-ink truncate flex items-center gap-1.5">
-                  <span className="truncate">{tx.description || tx.category}</span>
-                  {tx.postponeToNextStatement && (
-                    <span className="px-1.5 py-0.5 text-[10px] rounded border border-ink font-bold bg-sun text-ink shrink-0">
-                      Sonraki Ekstre
-                    </span>
-                  )}
-                  {tx.includeInPreviousStatement && (
-                    <span className="px-1.5 py-0.5 text-[10px] rounded border border-ink font-bold bg-cream text-ink shrink-0">
-                      Önceki Ekstre
-                    </span>
-                  )}
+          recentTransactions.map((tx) => {
+            const localizedDesc = resolveTransactionDescription(tx, t);
+            const localizedCat = getSubcategoryName(tx.category, lang);
+            return (
+              <div key={tx.id} className="p-3.5 flex items-center gap-3 hover:bg-cream/60 transition-colors">
+                {getTypeIcon(tx.type)}
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-semibold text-ink truncate flex items-center gap-1.5">
+                    <span className="truncate">{localizedDesc || localizedCat}</span>
+                    {tx.postponeToNextStatement && (
+                      <span className="px-1.5 py-0.5 text-[10px] rounded border border-ink font-bold bg-sun text-ink shrink-0">
+                        {t('wealth.quickTx.nextStatement')}
+                      </span>
+                    )}
+                    {tx.includeInPreviousStatement && (
+                      <span className="px-1.5 py-0.5 text-[10px] rounded border border-ink font-bold bg-cream text-ink shrink-0">
+                        {t('wealth.quickTx.prevStatement')}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs text-ink/65 font-medium">
+                    {localizedCat} • {new Date(tx.date).toLocaleDateString(locale)}
+                  </div>
                 </div>
-                <div className="text-xs text-ink/65 font-medium">
-                  {tx.category} • {new Date(tx.date).toLocaleDateString('tr-TR')}
+                <div
+                  className={`font-display text-sm font-bold px-2 py-0.5 rounded-lg border-2 border-ink shrink-0 tabular-nums ${
+                    tx.type === 'income'
+                      ? 'bg-lime text-ink'
+                      : tx.type === 'expense'
+                      ? 'bg-coral text-ink'
+                      : 'bg-sun text-ink'
+                  }`}
+                >
+                  {privacyMode
+                    ? '₺***'
+                    : `${tx.type === 'income' ? '+' : tx.type === 'expense' ? '-' : ''}${formatCurrency(
+                        tx.amount,
+                        false,
+                        locale
+                      )}`}
                 </div>
               </div>
-              <div
-                className={`font-display text-sm font-bold px-2 py-0.5 rounded-lg border-2 border-ink shrink-0 ${
-                  tx.type === 'income'
-                    ? 'bg-lime text-ink'
-                    : tx.type === 'expense'
-                    ? 'bg-coral text-ink'
-                    : 'bg-sun text-ink'
-                }`}
-              >
-                {privacyMode
-                  ? '₺***'
-                  : `${tx.type === 'income' ? '+' : tx.type === 'expense' ? '-' : ''}${formatCurrency(
-                      tx.amount
-                    )}`}
-              </div>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
     </div>

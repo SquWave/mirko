@@ -23,7 +23,16 @@ import {
   Plus,
 } from 'lucide-react';
 import { useRpg } from '../../rpg/RpgContext';
-import { toLocalDateKey, formatActivityTime } from '../../rpg/rpgDemoData';
+import { toLocalDateKey } from '../../rpg/rpgDemoData';
+import { useLanguage } from '../../i18n/LanguageContext';
+import {
+  formatPercentLocalized,
+  formatActivityTimeLocalized,
+  formatHoursLocalized,
+  resolveMealLabel,
+  resolveSleepNote,
+  resolveHealthActivityDisplay,
+} from '../../i18n/formatters';
 import {
   WATER_DAILY_GOAL_ML,
   WATER_GOAL_MIN_ML,
@@ -31,8 +40,8 @@ import {
   WATER_GOAL_STEP_ML,
   HEALTH_ACTIVITY_TAGS,
   HEALTH_TAG_MAP,
-  EXERCISE_QUICK_SUGGESTIONS,
-  NUTRITION_MEAL_OPTIONS,
+  EXERCISE_SUGGESTION_KEYS,
+  NUTRITION_MEAL_KEYS,
   clampWaterGoal,
   getLastSevenDays,
 } from '../../data/healthData';
@@ -45,10 +54,7 @@ const TAG_ICON_MAP = {
 
 const SLEEP_PRESETS = [6, 7, 8];
 
-const formatHours = (value) =>
-  Number(value).toLocaleString('tr-TR', { maximumFractionDigits: 1 });
-
-const HealthChartTooltip = ({ active, payload, label, mode }) => {
+const HealthChartTooltip = ({ active, payload, label, mode, t, locale }) => {
   if (!active || !payload || !payload.length) return null;
   const value = payload[0].value ?? 0;
   return (
@@ -56,10 +62,10 @@ const HealthChartTooltip = ({ active, payload, label, mode }) => {
       <div className="font-display font-bold mb-0.5">{label}</div>
       <div>
         {mode === 'water'
-          ? `Su: ${value.toLocaleString('tr-TR')} ml`
+          ? t('health.chart.tooltipWater', { value: value.toLocaleString(locale) })
           : mode === 'sleep'
-            ? `Uyku: ${formatHours(value)} sa`
-            : `Egzersiz: ${value.toLocaleString('tr-TR')} dk`}
+            ? t('health.chart.tooltipSleep', { value: formatHoursLocalized(value, locale) })
+            : t('health.chart.tooltipActivity', { value: value.toLocaleString(locale) })}
       </div>
     </div>
   );
@@ -75,6 +81,7 @@ const HealthView = ({
   onAddActivity,
   onDeleteActivity,
 }) => {
+  const { lang, locale, t } = useLanguage();
   const { statProgress } = useRpg();
   const healthStat = statProgress.health;
   const reducedMotion = useReducedMotion();
@@ -86,7 +93,7 @@ const HealthView = ({
   const [activityTag, setActivityTag] = useState('exercise');
   const [activityTitle, setActivityTitle] = useState('');
   const [activityDuration, setActivityDuration] = useState('30');
-  const [mealType, setMealType] = useState(NUTRITION_MEAL_OPTIONS[0]);
+  const [mealType, setMealType] = useState(NUTRITION_MEAL_KEYS[0]);
   const [activityNote, setActivityNote] = useState('');
   const [activityError, setActivityError] = useState('');
 
@@ -132,7 +139,8 @@ const HealthView = ({
 
   const weeklyChartData = useMemo(() => {
     const days = getLastSevenDays();
-    return days.map(({ dateKey, dayLabel, isToday }) => {
+    const daysShort = t('daysShort');
+    return days.map(({ dateKey, dayIndex, dayLabel, isToday }) => {
       const waterMl = (healthData?.waterLogs || [])
         .filter((item) => item.dateKey === dateKey)
         .reduce((sum, item) => sum + (Number(item.amountMl) || 0), 0);
@@ -158,15 +166,17 @@ const HealthView = ({
           ) / 10
           : 0;
 
+      const localizedDay = Array.isArray(daysShort) && daysShort[dayIndex] ? daysShort[dayIndex] : dayLabel;
+
       return {
         dateKey,
-        dayLabel: isToday ? 'Bugün' : dayLabel,
+        dayLabel: isToday ? t('time.today') : localizedDay,
         waterMl,
         activityMin,
         sleepHrs,
       };
     });
-  }, [healthData]);
+  }, [healthData, t]);
 
   const handleAdjustWaterGoal = (delta) => {
     if (!onUpdateWaterGoal) return;
@@ -177,7 +187,7 @@ const HealthView = ({
     e.preventDefault();
     const hours = Number(String(sleepHours).replace(',', '.'));
     if (!Number.isFinite(hours) || hours < 1 || hours > 16) {
-      setSleepError('Lütfen 1 ile 16 saat arasında geçerli bir süre gir (ör. 6,5).');
+      setSleepError(t('health.sleep.errorInvalid'));
       return;
     }
     onLogSleep({ hours: Math.round(hours * 2) / 2, note: sleepNote.trim() });
@@ -205,7 +215,7 @@ const HealthView = ({
 
     if (activityTag === 'nutrition') {
       if (!trimmedTitle) {
-        setActivityError('Lütfen ne yediğini kısaca yaz.');
+        setActivityError(t('health.activity.errorNutritionEmpty'));
         return;
       }
       onAddActivity({
@@ -221,11 +231,11 @@ const HealthView = ({
 
     const duration = Math.round(Number(activityDuration));
     if (!trimmedTitle) {
-      setActivityError('Lütfen bir aktivite adı gir.');
+      setActivityError(t('health.activity.errorTitleEmpty'));
       return;
     }
     if (!Number.isFinite(duration) || duration <= 0 || duration > 600) {
-      setActivityError('Lütfen geçerli bir süre (dk) gir.');
+      setActivityError(t('health.activity.errorDurationInvalid'));
       return;
     }
 
@@ -249,18 +259,20 @@ const HealthView = ({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <span className="inline-block text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-lg bg-coral border-2 border-ink mb-1.5">
-            Fiziksel Gelişim
+            {t('health.pill')}
           </span>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink">Sağlık</h1>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink">
+            {t('health.heading')}
+          </h1>
           <p className="text-sm text-ink/70 font-medium mt-0.5">
-            Günlük su, uyku ve hareket alışkanlıklarını takip et.
+            {t('health.subtitle')}
           </p>
         </div>
 
         <div className="nb-card-sm px-3.5 py-2 bg-coral/35 inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-ink self-start sm:self-auto shrink-0 tabular-nums">
           <HeartPulse className="w-4 h-4 shrink-0" />
           <span>
-            Sağlık Sv. {healthStat.level} · {healthStat.xp} XP
+            {t('health.statBadge', { level: healthStat.level, xp: healthStat.xp })}
           </span>
         </div>
       </div>
@@ -277,31 +289,31 @@ const HealthView = ({
                 </div>
                 <div className="min-w-0">
                   <h2 className="font-display text-lg font-bold text-ink leading-tight">
-                    Su Takibi
+                    {t('health.water.title')}
                   </h2>
                   <p className="text-xs font-medium text-ink/65 tabular-nums">
-                    Günlük hedef: {waterGoalMl.toLocaleString('tr-TR')} ml
+                    {t('health.water.goalSubtitle', { goal: waterGoalMl.toLocaleString(locale) })}
                   </p>
                 </div>
               </div>
 
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-lime border border-ink text-[11px] font-bold text-ink shrink-0 tabular-nums">
                 <Sparkles className="w-3 h-3 shrink-0" />
-                {waterGoalReached ? 'Hedef Tamam' : '+20 XP'}
+                {waterGoalReached ? t('health.water.goalReachedBadge') : '+20 XP'}
               </span>
             </div>
 
             <div className="nb-card-sm p-3.5 bg-cream space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="font-display text-2xl sm:text-3xl font-bold text-ink tabular-nums">
-                  {todayWaterMl.toLocaleString('tr-TR')} ml
+                  {todayWaterMl.toLocaleString(locale)} ml
                   <span className="text-sm font-semibold text-ink/60">
                     {' '}
-                    / {waterGoalMl.toLocaleString('tr-TR')} ml
+                    / {waterGoalMl.toLocaleString(locale)} ml
                   </span>
                 </div>
                 <span className="font-display text-xs font-bold px-2 py-0.5 rounded-lg bg-card border-2 border-ink text-ink tabular-nums">
-                  %{waterPercent}
+                  {formatPercentLocalized(waterPercent, lang)}
                 </span>
               </div>
 
@@ -315,7 +327,7 @@ const HealthView = ({
               {/* Inline Daily Goal Adjuster (1000 - 5000 ml in 250 ml steps) */}
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink/65">
-                  Günlük Hedef
+                  {t('health.water.goalLabel')}
                 </span>
                 <div className="inline-flex items-center gap-1.5">
                   <button
@@ -323,21 +335,21 @@ const HealthView = ({
                     disabled={waterGoalMl <= WATER_GOAL_MIN_ML}
                     onClick={() => handleAdjustWaterGoal(-WATER_GOAL_STEP_ML)}
                     className="w-7 h-7 rounded-lg border-2 border-ink bg-card hover:bg-sun disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center text-ink transition-colors"
-                    aria-label="Günlük su hedefini 250 ml azalt"
-                    title="250 ml azalt"
+                    aria-label={t('health.water.decreaseGoalAria')}
+                    title={t('health.water.decreaseGoalTitle')}
                   >
                     <Minus className="w-3.5 h-3.5" />
                   </button>
                   <span className="min-w-[74px] text-center font-display text-xs font-bold text-ink tabular-nums">
-                    {waterGoalMl.toLocaleString('tr-TR')} ml
+                    {waterGoalMl.toLocaleString(locale)} ml
                   </span>
                   <button
                     type="button"
                     disabled={waterGoalMl >= WATER_GOAL_MAX_ML}
                     onClick={() => handleAdjustWaterGoal(WATER_GOAL_STEP_ML)}
                     className="w-7 h-7 rounded-lg border-2 border-ink bg-card hover:bg-lime disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center text-ink transition-colors"
-                    aria-label="Günlük su hedefini 250 ml artır"
-                    title="250 ml artır"
+                    aria-label={t('health.water.increaseGoalAria')}
+                    title={t('health.water.increaseGoalTitle')}
                   >
                     <Plus className="w-3.5 h-3.5" />
                   </button>
@@ -347,7 +359,7 @@ const HealthView = ({
               {waterGoalReached && (
                 <div className="inline-flex items-center gap-1 text-xs font-bold text-ink pt-0.5">
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>Günlük su hedefini tamamladın!</span>
+                  <span>{t('health.water.goalReachedMessage')}</span>
                 </div>
               )}
             </div>
@@ -355,9 +367,12 @@ const HealthView = ({
             {/* Dynamic Glass Visualization (wraps cleanly for high goals up to 5000 ml / 20 glasses) */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-[11px] font-bold text-ink/70 tabular-nums">
-                <span className="uppercase tracking-wider">Günlük Bardak Takibi</span>
+                <span className="uppercase tracking-wider">{t('health.water.glassesLabel')}</span>
                 <span>
-                  {waterGlassesFilled} / {totalGlasses} bardak
+                  {t('health.water.glassesCount', {
+                    filled: waterGlassesFilled,
+                    total: totalGlasses,
+                  })}
                 </span>
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -366,8 +381,11 @@ const HealthView = ({
                   return (
                     <div
                       key={idx}
-                      title={`${idx + 1}. bardak (${((idx + 1) * WATER_GOAL_STEP_ML).toLocaleString('tr-TR')} ml) — ${filled ? 'Tamamlandı' : 'Bekliyor'
-                        }`}
+                      title={t('health.water.glassTooltip', {
+                        num: idx + 1,
+                        ml: ((idx + 1) * WATER_GOAL_STEP_ML).toLocaleString(locale),
+                        status: filled ? t('health.water.glassDone') : t('health.water.glassPending'),
+                      })}
                       className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg border-2 flex items-center justify-center transition-colors shrink-0 ${filled
                         ? 'bg-coral border-ink shadow-brutal-sm'
                         : 'bg-cream border-ink/25'
@@ -404,14 +422,14 @@ const HealthView = ({
                 </button>
               </div>
               <p className="text-[11px] font-medium text-ink/60">
-                Bugün sekmesindeki “+250 ml Su” hızlı aksiyonu bu hedef ve sayaçla senkronizedir.
+                {t('health.water.syncNote')}
               </p>
             </div>
 
             {todayWaterLogs.length > 0 ? (
               <div className="pt-2 border-t-2 border-ink/10 space-y-1.5">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-ink/60">
-                  Bugünkü Su Kayıtları
+                  {t('health.water.todayLogsTitle')}
                 </div>
                 <ul className="space-y-1.5 max-h-36 overflow-y-auto pr-0.5">
                   {todayWaterLogs.slice(0, 4).map((log) => (
@@ -421,10 +439,10 @@ const HealthView = ({
                     >
                       <div className="min-w-0">
                         <span className="font-display font-bold text-ink tabular-nums">
-                          +{log.amountMl} ml
+                          +{Number(log.amountMl).toLocaleString(locale)} ml
                         </span>
                         <span className="text-[10px] text-ink/55 ml-1.5">
-                          {formatActivityTime(log.timestamp)}
+                          {formatActivityTimeLocalized(log.timestamp, locale, t)}
                         </span>
                       </div>
                       {onDeleteWater && (
@@ -432,7 +450,7 @@ const HealthView = ({
                           type="button"
                           onClick={() => onDeleteWater(log.id)}
                           className="p-1 rounded-lg hover:bg-coral/40 text-ink/60 hover:text-ink shrink-0"
-                          aria-label="Su kaydını sil"
+                          aria-label={t('health.water.deleteAria')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -443,7 +461,7 @@ const HealthView = ({
               </div>
             ) : (
               <div className="px-3 py-2.5 rounded-xl bg-cream border-2 border-dashed border-ink/25 text-center text-xs font-medium text-ink/65">
-                Bugün henüz su kaydı yok.
+                {t('health.water.emptyToday')}
               </div>
             )}
           </div>
@@ -459,14 +477,15 @@ const HealthView = ({
                 </div>
                 <div className="min-w-0">
                   <h2 className="font-display text-lg font-bold text-ink leading-tight">
-                    Uyku Takibi
+                    {t('health.sleep.title')}
                   </h2>
                   <p className="text-xs font-medium text-ink/65 tabular-nums">
                     {latestSleep
-                      ? `Son: ${formatHours(latestSleep.hours)} sa · Ort: ${formatHours(
-                        averageSleepHours
-                      )} sa`
-                      : 'Düzenli uyku enerjini korur'}
+                      ? t('health.sleep.summaryWithData', {
+                        last: formatHoursLocalized(latestSleep.hours, locale),
+                        avg: formatHoursLocalized(averageSleepHours, locale),
+                      })
+                      : t('health.sleep.summaryEmpty')}
                   </p>
                 </div>
               </div>
@@ -477,7 +496,7 @@ const HealthView = ({
               </span>
             </div>
 
-            {/* Quick Presets (6 sa, 7 sa, 8 sa) */}
+            {/* Quick Presets (6, 7, 8 h) */}
             <div className="grid grid-cols-3 gap-2">
               {SLEEP_PRESETS.map((hours) => (
                 <button
@@ -486,7 +505,7 @@ const HealthView = ({
                   onClick={() => handleSleepPreset(hours)}
                   className="nb-btn py-2 px-2 bg-cream hover:bg-sun text-xs sm:text-sm text-ink tabular-nums"
                 >
-                  {hours} sa
+                  {t('health.sleep.presetLabel', { hours })}
                 </button>
               ))}
             </div>
@@ -499,23 +518,23 @@ const HealthView = ({
                   min="1"
                   max="16"
                   step="0.5"
-                  placeholder="Ör. 6.5 Saat"
+                  placeholder={t('health.sleep.hoursPlaceholder')}
                   value={sleepHours}
                   onChange={(e) => setSleepHours(e.target.value)}
                   className="nb-input flex-1 min-w-0 text-xs sm:text-sm tabular-nums"
-                  aria-label="Uyku süresi (saat)"
+                  aria-label={t('health.sleep.hoursAria')}
                 />
                 <button
                   type="submit"
                   className="nb-btn px-4 py-2 bg-lime hover:bg-lime/85 text-sm text-ink shrink-0"
                 >
-                  Ekle
+                  {t('health.sleep.addButton')}
                 </button>
               </div>
 
               <input
                 type="text"
-                placeholder="Kısa not (isteğe bağlı)"
+                placeholder={t('health.sleep.notePlaceholder')}
                 value={sleepNote}
                 onChange={(e) => setSleepNote(e.target.value)}
                 className="nb-input w-full text-xs sm:text-sm"
@@ -533,53 +552,62 @@ const HealthView = ({
           {recentSleepLogs.length > 0 && (
             <div className="pt-2 border-t-2 border-ink/10 space-y-1.5">
               <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-ink/60">
-                <span>Son Uyku Kayıtları</span>
+                <span>{t('health.sleep.recentTitle')}</span>
                 {averageSleepHours !== null && (
-                  <span className="tabular-nums">Ort: {formatHours(averageSleepHours)} sa</span>
+                  <span className="tabular-nums">
+                    {t('health.sleep.avgLabel', {
+                      avg: formatHoursLocalized(averageSleepHours, locale),
+                    })}
+                  </span>
                 )}
               </div>
               <ul className="space-y-1.5">
-                {recentSleepLogs.map((log) => (
-                  <li
-                    key={log.id}
-                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-cream border border-ink/30 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <span className="font-display font-bold text-ink tabular-nums">
-                        {formatHours(log.hours)} sa
-                      </span>
-                      {log.note && (
-                        <span className="text-ink/70 font-medium"> · {log.note}</span>
-                      )}
-                      <div className="text-[10px] text-ink/55">
-                        {formatActivityTime(log.timestamp)}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteSleep(log.id)}
-                      className="p-1 rounded-lg hover:bg-coral/40 text-ink/60 hover:text-ink shrink-0"
-                      aria-label="Uyku kaydını sil"
+                {recentSleepLogs.map((log) => {
+                  const localizedNote = resolveSleepNote(log, t);
+                  return (
+                    <li
+                      key={log.id}
+                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-cream border border-ink/30 text-xs"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </li>
-                ))}
+                      <div className="min-w-0">
+                        <span className="font-display font-bold text-ink tabular-nums">
+                          {t('health.sleep.presetLabel', {
+                            hours: formatHoursLocalized(log.hours, locale),
+                          })}
+                        </span>
+                        {localizedNote && (
+                          <span className="text-ink/70 font-medium"> · {localizedNote}</span>
+                        )}
+                        <div className="text-[10px] text-ink/55">
+                          {formatActivityTimeLocalized(log.timestamp, locale, t)}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteSleep(log.id)}
+                        className="p-1 rounded-lg hover:bg-coral/40 text-ink/60 hover:text-ink shrink-0"
+                        aria-label={t('health.sleep.deleteAria')}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           )}
         </section>
       </div>
 
-      {/* Middle Row: Full-width Aktivite & Alışkanlık Günlüğü (form left, list right) */}
+      {/* Middle Row: Full-width Activity & Habit Journal (form left, list right) */}
       <section className="nb-card p-4 sm:p-5 bg-card space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h2 className="font-display text-lg font-bold text-ink">
-              Aktivite &amp; Alışkanlık Günlüğü
+              {t('health.activity.title')}
             </h2>
             <p className="text-xs text-ink/70 font-medium">
-              Egzersiz veya beslenme kaydını hızlıca ekle.
+              {t('health.activity.subtitle')}
             </p>
           </div>
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-lime border border-ink text-[11px] font-bold text-ink shrink-0">
@@ -590,7 +618,7 @@ const HealthView = ({
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
           <form onSubmit={handleActivitySubmit} className="nb-card-sm p-3.5 bg-cream space-y-3">
-            {/* Two clear categories: Egzersiz & Beslenme */}
+            {/* Two clear categories: Exercise & Nutrition */}
             <div className="flex flex-wrap gap-1.5">
               {HEALTH_ACTIVITY_TAGS.map((tag) => {
                 const Icon = TAG_ICON_MAP[tag.icon] || Dumbbell;
@@ -606,7 +634,7 @@ const HealthView = ({
                       }`}
                   >
                     <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span>{tag.label}</span>
+                    <span>{t(`health.tags.${tag.key}`)}</span>
                   </button>
                 );
               })}
@@ -614,68 +642,71 @@ const HealthView = ({
 
             {isNutritionMode ? (
               <div className="space-y-2.5">
-                {/* Meal Selector (Öğün) */}
+                {/* Meal Selector */}
                 <div className="space-y-1">
                   <div className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink/65">
-                    Öğün
+                    {t('health.activity.mealLabel')}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {NUTRITION_MEAL_OPTIONS.map((meal) => {
-                      const active = mealType === meal;
+                    {NUTRITION_MEAL_KEYS.map((mealKey) => {
+                      const active = mealType === mealKey;
                       return (
                         <button
-                          key={meal}
+                          key={mealKey}
                           type="button"
-                          onClick={() => setMealType(meal)}
+                          onClick={() => setMealType(mealKey)}
                           className={`px-2.5 py-1 rounded-lg border-2 text-xs font-bold transition-colors ${active
                             ? 'bg-sun border-ink shadow-brutal-sm text-ink'
                             : 'bg-card border-ink/25 text-ink/70 hover:border-ink'
                             }`}
                         >
-                          {meal}
+                          {t(`health.meals.${mealKey}`)}
                         </button>
                       );
                     })}
                   </div>
                 </div>
 
-                {/* Short description (Ne yedin? / Kısa not) — no duration field */}
+                {/* Short description — no duration field */}
                 <input
                   type="text"
-                  placeholder="Ör. Yulaf, yoğurt ve meyve"
+                  placeholder={t('health.activity.nutritionPlaceholder')}
                   value={activityTitle}
                   onChange={(e) => setActivityTitle(e.target.value)}
                   className="nb-input w-full text-xs sm:text-sm"
                   maxLength={90}
-                  aria-label="Ne yedin? / Kısa not"
+                  aria-label={t('health.activity.nutritionAria')}
                 />
               </div>
             ) : (
               <div className="space-y-2.5">
                 {/* Quick-fill exercise suggestion chips */}
                 <div className="flex flex-wrap gap-1.5">
-                  {EXERCISE_QUICK_SUGGESTIONS.map((suggestion) => (
-                    <button
-                      key={suggestion}
-                      type="button"
-                      onClick={() => {
-                        setActivityTitle(suggestion);
-                        setActivityError('');
-                      }}
-                      className={`px-2.5 py-1 rounded-lg border-2 text-xs font-bold transition-colors ${activityTitle === suggestion
-                        ? 'bg-coral/60 border-ink text-ink'
-                        : 'bg-card border-ink/25 text-ink/75 hover:border-ink'
-                        }`}
-                    >
-                      {suggestion}
-                    </button>
-                  ))}
+                  {EXERCISE_SUGGESTION_KEYS.map((chipKey) => {
+                    const chipLabel = t(`health.exerciseChips.${chipKey}`);
+                    return (
+                      <button
+                        key={chipKey}
+                        type="button"
+                        onClick={() => {
+                          setActivityTitle(chipLabel);
+                          setActivityError('');
+                        }}
+                        className={`px-2.5 py-1 rounded-lg border-2 text-xs font-bold transition-colors ${activityTitle === chipLabel
+                          ? 'bg-coral/60 border-ink text-ink'
+                          : 'bg-card border-ink/25 text-ink/75 hover:border-ink'
+                          }`}
+                      >
+                        {chipLabel}
+                      </button>
+                    );
+                  })}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <input
                     type="text"
-                    placeholder="Aktivite Adı"
+                    placeholder={t('health.activity.exerciseTitlePlaceholder')}
                     value={activityTitle}
                     onChange={(e) => setActivityTitle(e.target.value)}
                     className="nb-input w-full sm:col-span-2 text-xs sm:text-sm"
@@ -685,14 +716,14 @@ const HealthView = ({
                     type="number"
                     min="1"
                     max="600"
-                    placeholder="Süre (dk)"
+                    placeholder={t('health.activity.durationPlaceholder')}
                     value={activityDuration}
                     onChange={(e) => setActivityDuration(e.target.value)}
                     className="nb-input w-full text-xs sm:text-sm tabular-nums"
                   />
                   <input
                     type="text"
-                    placeholder="Not (isteğe bağlı)"
+                    placeholder={t('health.activity.notePlaceholder')}
                     value={activityNote}
                     onChange={(e) => setActivityNote(e.target.value)}
                     className="nb-input w-full sm:col-span-3 text-xs sm:text-sm"
@@ -713,22 +744,26 @@ const HealthView = ({
               className={`nb-btn w-full sm:w-auto px-5 py-2 text-sm text-ink ${isNutritionMode ? 'bg-sun hover:bg-sun/85' : 'bg-coral hover:opacity-90'
                 }`}
             >
-              {isNutritionMode ? 'Öğünü Kaydet (+30 XP)' : 'Aktiviteyi Kaydet (+30 XP)'}
+              {isNutritionMode
+                ? t('health.activity.submitNutrition')
+                : t('health.activity.submitExercise')}
             </button>
           </form>
 
           {/* Recent Entries */}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="font-display text-sm font-bold text-ink">Son Kayıtlar</h3>
+              <h3 className="font-display text-sm font-bold text-ink">
+                {t('health.activity.recentTitle')}
+              </h3>
               <span className="text-xs font-bold px-2 py-0.5 rounded-lg bg-cream border border-ink text-ink tabular-nums">
-                {recentActivities.length} kayıt
+                {t('health.activity.countLabel', { count: recentActivities.length })}
               </span>
             </div>
 
             {recentActivities.length === 0 ? (
               <div className="py-6 px-4 rounded-xl bg-cream border-2 border-dashed border-ink/25 text-center text-xs sm:text-sm font-medium text-ink/65">
-                Henüz sağlık aktivitesi kaydı yok. Yukarıdaki formdan ilk kaydını ekle.
+                {t('health.activity.empty')}
               </div>
             ) : (
               <ul className="divide-y-2 divide-ink/10">
@@ -736,9 +771,13 @@ const HealthView = ({
                   const isNutrition = entry.tag === 'nutrition';
                   const tagMeta = HEALTH_TAG_MAP[entry.tag] || HEALTH_ACTIVITY_TAGS[0];
                   const TagIcon = TAG_ICON_MAP[tagMeta.icon] || Dumbbell;
+                  const localized = resolveHealthActivityDisplay(entry, t);
+                  const mealLabel = isNutrition ? resolveMealLabel(entry.mealType, t) : '';
                   const headingText = isNutrition
-                    ? `${entry.mealType ? `${entry.mealType} · ` : ''}${entry.title}`
-                    : `${entry.title}${Number(entry.durationMin) > 0 ? ` · ${entry.durationMin} dk` : ''
+                    ? `${mealLabel ? `${mealLabel} · ` : ''}${localized.title}`
+                    : `${localized.title}${Number(entry.durationMin) > 0
+                      ? ` · ${t('health.activity.durationValue', { value: entry.durationMin })}`
+                      : ''
                     }`;
 
                   return (
@@ -758,17 +797,17 @@ const HealthView = ({
                               {headingText}
                             </span>
                             <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-cream border border-ink/40 text-ink">
-                              {tagMeta.label}
+                              {t(`health.tags.${tagMeta.key}`)}
                             </span>
                           </div>
-                          {!isNutrition && entry.note && (
+                          {!isNutrition && localized.note && (
                             <p className="text-xs text-ink/70 font-medium break-words">
-                              {entry.note}
+                              {localized.note}
                             </p>
                           )}
                           <div className="flex items-center gap-1 text-[11px] text-ink/55 font-medium mt-0.5">
                             <Clock className="w-3 h-3 shrink-0" />
-                            <span>{formatActivityTime(entry.timestamp)}</span>
+                            <span>{formatActivityTimeLocalized(entry.timestamp, locale, t)}</span>
                           </div>
                         </div>
                       </div>
@@ -776,7 +815,7 @@ const HealthView = ({
                         type="button"
                         onClick={() => onDeleteActivity(entry.id)}
                         className="p-1.5 rounded-lg border-2 border-transparent hover:border-ink hover:bg-coral/40 text-ink/60 hover:text-ink transition-colors shrink-0"
-                        aria-label={`${entry.title} kaydını sil`}
+                        aria-label={t('health.activity.deleteAria', { title: localized.title })}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -789,12 +828,14 @@ const HealthView = ({
         </div>
       </section>
 
-      {/* Bottom Row: Full-width Haftalık Sağlık Chart (matching Haftalık Öğrenme) */}
+      {/* Bottom Row: Full-width Weekly Health Chart */}
       <section className="nb-card p-4 sm:p-5 bg-card space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <BarChart3 className="w-4 h-4 text-ink shrink-0" />
-              <h2 className="font-display text-lg font-bold text-ink">Haftalık Sağlık</h2>
+              <h2 className="font-display text-lg font-bold text-ink">
+                {t('health.chart.title')}
+              </h2>
             </div>
 
             <div className="inline-flex flex-wrap rounded-xl border-2 border-ink bg-cream p-0.5 gap-0.5">
@@ -804,7 +845,7 @@ const HealthView = ({
                 className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-colors ${chartMode === 'water' ? 'bg-coral border border-ink text-ink' : 'text-ink/70'
                   }`}
               >
-                Su (ml)
+                {t('health.chart.tabWater')}
               </button>
               <button
                 type="button"
@@ -812,7 +853,7 @@ const HealthView = ({
                 className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-colors ${chartMode === 'activity' ? 'bg-lime border border-ink text-ink' : 'text-ink/70'
                   }`}
               >
-                Egzersiz (dk)
+                {t('health.chart.tabActivity')}
               </button>
               <button
                 type="button"
@@ -820,7 +861,7 @@ const HealthView = ({
                 className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-colors ${chartMode === 'sleep' ? 'bg-sun border border-ink text-ink' : 'text-ink/70'
                   }`}
               >
-                Uyku (sa)
+                {t('health.chart.tabSleep')}
               </button>
             </div>
           </div>
@@ -844,7 +885,7 @@ const HealthView = ({
                   tickLine={false}
                 />
                 <Tooltip
-                  content={<HealthChartTooltip mode={chartMode} />}
+                  content={<HealthChartTooltip mode={chartMode} t={t} locale={locale} />}
                   cursor={{ fill: '#FFD65A', fillOpacity: 0.25 }}
                 />
                 <Bar
@@ -873,10 +914,10 @@ const HealthView = ({
 
           <p className="text-xs font-medium text-ink/65">
             {chartMode === 'water'
-              ? `Son 7 gündeki toplam su tüketimin (ml). Hedef: günde ${waterGoalMl.toLocaleString('tr-TR')} ml.`
+              ? t('health.chart.captionWater', { goal: waterGoalMl.toLocaleString(locale) })
               : chartMode === 'sleep'
-                ? 'Son 7 gündeki günlük ortalama uyku süren (sa).'
-                : 'Son 7 gündeki toplam egzersiz süren (dk).'}
+                ? t('health.chart.captionSleep')
+                : t('health.chart.captionActivity')}
           </p>
       </section>
     </div>

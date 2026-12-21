@@ -8,8 +8,11 @@ import {
   isTransactionInPeriod,
   getInstallmentContribution,
 } from '../../../utils/creditCardUtils';
+import { useLanguage } from '../../../i18n/LanguageContext';
+import { formatPercentLocalized, resolveAccountName } from '../../../i18n/formatters';
 
 const CreditCardStatementsWidget = ({ transactions = [], accounts = [], privacyMode = false }) => {
+  const { lang, locale, t } = useLanguage();
   const [expandedCard, setExpandedCard] = useState(null);
 
   const creditCards = accounts.filter((a) => a.type === 'credit_card');
@@ -79,11 +82,11 @@ const CreditCardStatementsWidget = ({ transactions = [], accounts = [], privacyM
 
       const prevTotal = Math.round((prevSingle + prevInstallment - prevIncome) * 100) / 100;
 
-      const startStr = currentBounds.start.toLocaleDateString('tr-TR', {
+      const startStr = currentBounds.start.toLocaleDateString(locale, {
         day: 'numeric',
         month: 'short',
       });
-      const endStr = currentBounds.end.toLocaleDateString('tr-TR', {
+      const endStr = currentBounds.end.toLocaleDateString(locale, {
         day: 'numeric',
         month: 'short',
       });
@@ -129,11 +132,11 @@ const CreditCardStatementsWidget = ({ transactions = [], accounts = [], privacyM
     });
 
     return result;
-  }, [creditCards, transactions]);
+  }, [creditCards, transactions, locale]);
 
   if (creditCards.length === 0) return null;
 
-  const displayValue = (val) => (privacyMode ? '₺***' : formatCurrency(val));
+  const displayValue = (val) => formatCurrency(val, privacyMode, locale);
 
   return (
     <div className="nb-card overflow-hidden">
@@ -141,7 +144,9 @@ const CreditCardStatementsWidget = ({ transactions = [], accounts = [], privacyM
         <div className="p-1.5 rounded-lg border-2 border-ink bg-card">
           <CreditCard className="w-4 h-4 text-ink" />
         </div>
-        <h3 className="font-display font-bold text-base text-ink">Kart Ekstreleri</h3>
+        <h3 className="font-display font-bold text-base text-ink">
+          {t('wealth.statements.title')}
+        </h3>
       </div>
 
       <div className="divide-y-2 divide-ink/15">
@@ -169,10 +174,10 @@ const CreditCardStatementsWidget = ({ transactions = [], accounts = [], privacyM
                       <ChevronRight className="w-4 h-4 text-ink shrink-0" />
                     )}
                     <span className="font-display font-bold text-ink text-sm truncate">
-                      {card.name}
+                      {resolveAccountName(card, t)}
                     </span>
                   </div>
-                  <span className="font-display text-base font-bold text-ink shrink-0">
+                  <span className="font-display text-base font-bold text-ink shrink-0 tabular-nums">
                     {displayValue(data.currentTotal)}
                   </span>
                 </div>
@@ -180,9 +185,13 @@ const CreditCardStatementsWidget = ({ transactions = [], accounts = [], privacyM
 
               {/* Progress bar */}
               <div className="mt-2.5 ml-6">
-                <div className="flex justify-between text-[11px] font-semibold text-ink/70 mb-1">
+                <div className="flex justify-between text-[11px] font-semibold text-ink/70 mb-1 tabular-nums">
                   <span>{data.periodLabel}</span>
-                  <span>%{data.utilizationPercent} kullanım</span>
+                  <span>
+                    {t('wealth.statements.utilization', {
+                      percent: formatPercentLocalized(data.utilizationPercent, lang),
+                    })}
+                  </span>
                 </div>
                 <div className="h-2.5 bg-cream border-2 border-ink rounded-full overflow-hidden">
                   <div
@@ -202,20 +211,32 @@ const CreditCardStatementsWidget = ({ transactions = [], accounts = [], privacyM
               {isExpanded && (
                 <div className="mt-3 ml-6 p-3 rounded-xl border-2 border-ink bg-cream space-y-2">
                   <div className="flex justify-between text-xs">
-                    <span className="text-ink/70 font-medium">Bu dönem işlem</span>
-                    <span className="font-bold text-ink">{data.txCount} işlem</span>
+                    <span className="text-ink/70 font-medium">
+                      {t('wealth.statements.periodTxLabel')}
+                    </span>
+                    <span className="font-bold text-ink tabular-nums">
+                      {t('wealth.statements.txCount', { count: data.txCount })}
+                    </span>
                   </div>
                   <div className="flex justify-between text-xs">
-                    <span className="text-ink/70 font-medium">Kullanılabilir limit</span>
-                    <span className="font-bold text-ink">{displayValue(data.availableLimit)}</span>
+                    <span className="text-ink/70 font-medium">
+                      {t('wealth.statements.availableLimit')}
+                    </span>
+                    <span className="font-bold text-ink tabular-nums">
+                      {displayValue(data.availableLimit)}
+                    </span>
                   </div>
                   {data.prevTotal > 0 && (
                     <div className="flex justify-between text-xs items-center">
-                      <span className="text-ink/70 font-medium">Önceki dönem</span>
+                      <span className="text-ink/70 font-medium">
+                        {t('wealth.statements.prevPeriod')}
+                      </span>
                       <div className="flex items-center gap-1.5">
-                        <span className="font-bold text-ink">{displayValue(data.prevTotal)}</span>
+                        <span className="font-bold text-ink tabular-nums">
+                          {displayValue(data.prevTotal)}
+                        </span>
                         <span
-                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded border border-ink ${
+                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded border border-ink tabular-nums ${
                             changePercent > 0
                               ? 'bg-coral text-ink'
                               : changePercent < 0
