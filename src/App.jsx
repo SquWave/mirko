@@ -22,6 +22,7 @@ import { createMockData, DEFAULT_DEMO_WIDGETS } from './data/mockData';
 import {
   createDemoSavingsGoals,
   ensureInitialSavingsGoalsSeed,
+  MIN_SAVINGS_XP_CONTRIBUTION,
 } from './data/savingsGoals';
 import {
   loadOrSeedKnowledgeData,
@@ -46,6 +47,7 @@ import { hasSeededRpgStore } from './rpg/rpgStorage';
 import { MEDIA } from './data/media';
 import { formatCurrency } from './utils/formatters';
 import { fireCelebrationConfetti } from './utils/celebration';
+import { unlockFocusChimeAudio, playFocusChime } from './utils/sound';
 import CelebrationToast from './components/common/CelebrationToast';
 
 const NAV_ITEMS = [
@@ -58,6 +60,27 @@ const NAV_ITEMS = [
 
 const VALID_TABS = new Set(NAV_ITEMS.map((item) => item.id));
 const DAILY_BUDGET_CHECK_KEY = 'mirko_daily_budget_check';
+const FOCUS_SOUND_KEY = 'mirko_focus_sound_enabled';
+
+const readFocusSoundEnabled = () => {
+  if (typeof window === 'undefined') return true;
+  try {
+    const raw = localStorage.getItem(FOCUS_SOUND_KEY);
+    return raw === null ? true : raw === 'true';
+  } catch (error) {
+    console.error(`Error reading ${FOCUS_SOUND_KEY}:`, error);
+    return true;
+  }
+};
+
+const writeFocusSoundEnabled = (enabled) => {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(FOCUS_SOUND_KEY, String(Boolean(enabled)));
+  } catch (error) {
+    console.error(`Error writing ${FOCUS_SOUND_KEY}:`, error);
+  }
+};
 
 const readDailyBudgetCheckDate = () => {
   if (typeof window === 'undefined') return null;
@@ -167,14 +190,20 @@ const AppShell = ({ initialCategories }) => {
 
   // Lifted focus/Pomodoro timer state so Hub "Odak Başlat" can launch & preserve a running session across tabs
   const [focusPresetId, setFocusPresetId] = useState(FOCUS_PRESETS[0].id);
+  const [focusCustomPreset, setFocusCustomPreset] = useState(null);
   const [focusTopic, setFocusTopic] = useState('');
   const [focusSecondsLeft, setFocusSecondsLeft] = useState(FOCUS_PRESETS[0].minutes * 60);
   const [focusIsRunning, setFocusIsRunning] = useState(false);
+  const [focusSoundEnabled, setFocusSoundEnabled] = useState(readFocusSoundEnabled);
 
-  const activeFocusPreset = useMemo(
-    () => FOCUS_PRESETS.find((p) => p.id === focusPresetId) || FOCUS_PRESETS[0],
-    [focusPresetId]
-  );
+  const activeFocusPreset = useMemo(() => {
+    if (focusPresetId === 'custom' && focusCustomPreset) return focusCustomPreset;
+    return FOCUS_PRESETS.find((p) => p.id === focusPresetId) || FOCUS_PRESETS[0];
+  }, [focusPresetId, focusCustomPreset]);
+
+  useEffect(() => {
+    writeFocusSoundEnabled(focusSoundEnabled);
+  }, [focusSoundEnabled]);
 
   const { enabledWidgets, toggleWidget, setWidgets } = useWidgetPreferences();
 
@@ -225,16 +254,16 @@ const AppShell = ({ initialCategories }) => {
     const toastTitle = result.leveledUp
       ? `Seviye ${formatLevelDative(result.newLevel)} Ulaştın!`
       : result.unlockedBadges.length > 0
-      ? 'Yeni Rozet Kazandın!'
-      : `+${result.activity.xp} ${categoryMeta.label} XP`;
+        ? 'Yeni Rozet Kazandın!'
+        : `+${result.activity.xp} ${categoryMeta.label} XP`;
     const toastSubtitle =
       result.leveledUp && badgeNames
         ? `+${result.activity.xp} XP kazandın ve yeni rozet açtın.`
         : result.leveledUp
-        ? `${result.activity.title} ile seviye atladın (+${result.activity.xp} XP).`
-        : result.unlockedBadges.length > 0
-        ? `${result.activity.title} tamamlandı (+${result.activity.xp} XP).`
-        : result.activity.description || result.activity.title;
+          ? `${result.activity.title} ile seviye atladın (+${result.activity.xp} XP).`
+          : result.unlockedBadges.length > 0
+            ? `${result.activity.title} tamamlandı (+${result.activity.xp} XP).`
+            : result.activity.description || result.activity.title;
 
     clearTimeout(toastTimerRef.current);
     setToast({
@@ -305,6 +334,27 @@ const AppShell = ({ initialCategories }) => {
       const completedNow = nextCurrent >= target;
 
       await updateSavingsGoal({ ...goal, currentAmount: nextCurrent });
+
+      if (appliedAmount < MIN_SAVINGS_XP_CONTRIBUTION) {
+        toastIdRef.current += 1;
+        const toastId = toastIdRef.current;
+        clearTimeout(toastTimerRef.current);
+        setToast({
+          id: toastId,
+          leveledUp: false,
+          category: 'wealth',
+          variant: 'card',
+          title: `+${formatCurrency(appliedAmount)} Eklendi`,
+          subtitle: completedNow
+            ? `${goal.name} tamamlandı! (+30 XP için en az ${formatCurrency(MIN_SAVINGS_XP_CONTRIBUTION)} katkı gerekli.)`
+            : `+30 Finans XP için en az ${formatCurrency(MIN_SAVINGS_XP_CONTRIBUTION)} katkı gerekli.`,
+          badges: [],
+        });
+        toastTimerRef.current = setTimeout(() => {
+          setToast((current) => (current && current.id === toastId ? null : current));
+        }, 3200);
+        return;
+      }
 
       const result = logAction({
         category: 'wealth',
@@ -519,9 +569,18 @@ const AppShell = ({ initialCategories }) => {
     [removeActivityBySourceId]
   );
 
+  const focusSoundEnabledRef = useRef(focusSoundEnabled);
+
+  useEffect(() => {
+    focusSoundEnabledRef.current = focusSoundEnabled;
+  }, [focusSoundEnabled]);
+
   const handleCompleteFocusSession = useCallback(
     ({ preset, topic }) => {
       if (!preset) return;
+      if (focusSoundEnabledRef.current) {
+        playFocusChime();
+      }
       if (preset.isBreak) {
         toastIdRef.current += 1;
         const toastId = toastIdRef.current;
@@ -671,23 +730,41 @@ const AppShell = ({ initialCategories }) => {
     setFocusSecondsLeft(preset.minutes * 60);
   }, []);
 
+  const handleSetCustomFocusMinutes = useCallback((minutes) => {
+    const parsed = Math.round(Number(minutes));
+    if (!Number.isFinite(parsed) || parsed < 5 || parsed > 120) return false;
+    const customPreset = {
+      id: 'custom',
+      label: `${parsed} dk Özel`,
+      minutes: parsed,
+      isBreak: false,
+      xp: 35,
+      bgClass: 'bg-sun',
+    };
+    setFocusIsRunning(false);
+    setFocusCustomPreset(customPreset);
+    setFocusPresetId('custom');
+    setFocusSecondsLeft(parsed * 60);
+    return true;
+  }, []);
+
+  const handleToggleFocusSound = useCallback(() => {
+    setFocusSoundEnabled((prev) => !prev);
+  }, []);
+
   const handleToggleFocusTimer = useCallback(() => {
-    setFocusIsRunning((prev) => !prev);
+    setFocusIsRunning((prev) => {
+      if (!prev) {
+        unlockFocusChimeAudio();
+      }
+      return !prev;
+    });
   }, []);
 
   const handleResetFocusTimer = useCallback(() => {
     setFocusIsRunning(false);
     setFocusSecondsLeft(activeFocusPreset.minutes * 60);
   }, [activeFocusPreset]);
-
-  const handleManualCompleteFocus = useCallback(() => {
-    setFocusIsRunning(false);
-    handleCompleteFocusSession({
-      preset: activeFocusPreset,
-      topic: focusTopic.trim(),
-    });
-    setFocusSecondsLeft(activeFocusPreset.minutes * 60);
-  }, [activeFocusPreset, focusTopic, handleCompleteFocusSession]);
 
   const handleNavigate = useCallback((tabId) => {
     const target = VALID_TABS.has(tabId) ? tabId : 'hub';
@@ -699,6 +776,7 @@ const AppShell = ({ initialCategories }) => {
 
   const handleLaunchFocusFromHub = useCallback(() => {
     if (!focusIsRunning) {
+      unlockFocusChimeAudio();
       setFocusIsRunning(true);
     }
     handleNavigate('knowledge');
@@ -723,6 +801,7 @@ const AppShell = ({ initialCategories }) => {
     setBudgetCheckDate(null);
     writeDailyBudgetCheckDate(null);
     setFocusIsRunning(false);
+    setFocusCustomPreset(null);
     setFocusPresetId(FOCUS_PRESETS[0].id);
     setFocusSecondsLeft(FOCUS_PRESETS[0].minutes * 60);
     setFocusTopic('');
@@ -741,6 +820,7 @@ const AppShell = ({ initialCategories }) => {
     setBudgetCheckDate(null);
     writeDailyBudgetCheckDate(null);
     setFocusIsRunning(false);
+    setFocusCustomPreset(null);
     setFocusPresetId(FOCUS_PRESETS[0].id);
     setFocusSecondsLeft(FOCUS_PRESETS[0].minutes * 60);
     setFocusTopic('');
@@ -796,11 +876,13 @@ const AppShell = ({ initialCategories }) => {
               topic: focusTopic,
               secondsLeft: focusSecondsLeft,
               isRunning: focusIsRunning,
+              soundEnabled: focusSoundEnabled,
+              onToggleSound: handleToggleFocusSound,
               onSelectPreset: handleSelectFocusPreset,
+              onSetCustomMinutes: handleSetCustomFocusMinutes,
               onChangeTopic: setFocusTopic,
               onToggleRunning: handleToggleFocusTimer,
               onReset: handleResetFocusTimer,
-              onManualComplete: handleManualCompleteFocus,
             }}
             onAddLearningLog={handleAddLearningLog}
             onDeleteLearningLog={handleDeleteLearningLog}
@@ -808,12 +890,7 @@ const AppShell = ({ initialCategories }) => {
           />
         );
       case 'profile':
-        return (
-          <ProfileView
-            onLoadDemoData={handleLoadMockData}
-            onResetAllData={handleResetData}
-          />
-        );
+        return <ProfileView />;
       case 'hub':
       default:
         return (
@@ -867,11 +944,10 @@ const AppShell = ({ initialCategories }) => {
                     type="button"
                     onClick={() => handleNavigate(item.id)}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`inline-flex items-center gap-1.5 px-2.5 lg:px-3.5 py-1.5 rounded-xl border-2 text-xs lg:text-sm font-semibold whitespace-nowrap transition-all ${
-                      isActive
+                    className={`inline-flex items-center gap-1.5 px-2.5 lg:px-3.5 py-1.5 rounded-xl border-2 text-xs lg:text-sm font-semibold whitespace-nowrap transition-all ${isActive
                         ? 'bg-lime border-ink shadow-brutal-sm text-ink'
                         : 'bg-transparent border-transparent text-ink/70 hover:text-ink hover:bg-card hover:border-ink'
-                    }`}
+                      }`}
                   >
                     <Icon className="w-4 h-4 shrink-0" />
                     <span>{item.label}</span>
@@ -905,9 +981,8 @@ const AppShell = ({ initialCategories }) => {
             <button
               type="button"
               onClick={() => setPrivacyMode(!privacyMode)}
-              className={`nb-btn p-2 shrink-0 ${
-                privacyMode ? 'bg-sun text-ink' : 'bg-card text-ink hover:bg-cream'
-              }`}
+              className={`nb-btn p-2 shrink-0 ${privacyMode ? 'bg-sun text-ink' : 'bg-card text-ink hover:bg-cream'
+                }`}
               title={privacyMode ? 'Bakiyeleri göster' : 'Bakiyeleri gizle'}
               aria-label={privacyMode ? 'Bakiyeleri göster' : 'Bakiyeleri gizle'}
             >
@@ -937,11 +1012,10 @@ const AppShell = ({ initialCategories }) => {
                 type="button"
                 onClick={() => handleNavigate(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`flex flex-col items-center justify-center flex-1 min-w-0 py-1.5 px-1 rounded-xl border-2 transition-colors ${
-                  isActive
+                className={`flex flex-col items-center justify-center flex-1 min-w-0 py-1.5 px-1 rounded-xl border-2 transition-colors ${isActive
                     ? 'bg-lime border-ink text-ink shadow-brutal-sm'
                     : 'border-transparent text-ink/65 hover:text-ink'
-                }`}
+                  }`}
               >
                 <Icon className="h-5 w-5 shrink-0" />
                 <span className="text-[10px] sm:text-[11px] font-semibold mt-0.5 truncate max-w-full">

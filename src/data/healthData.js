@@ -10,7 +10,7 @@ export const TURKISH_DAY_SHORT = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cm
 
 export const HEALTH_ACTIVITY_TAGS = [
   { key: 'exercise', label: 'Egzersiz', bgClass: 'bg-coral', icon: 'Dumbbell' },
-  { key: 'nutrition', label: 'Sağlıklı Beslenme', bgClass: 'bg-sun', icon: 'Salad' },
+  { key: 'nutrition', label: 'Beslenme', bgClass: 'bg-sun', icon: 'Salad' },
 ];
 
 export const HEALTH_TAG_MAP = Object.fromEntries(

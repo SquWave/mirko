@@ -58,8 +58,8 @@ const HealthChartTooltip = ({ active, payload, label, mode }) => {
         {mode === 'water'
           ? `Su: ${value.toLocaleString('tr-TR')} ml`
           : mode === 'sleep'
-          ? `Uyku: ${formatHours(value)} sa`
-          : `Egzersiz: ${value.toLocaleString('tr-TR')} dk`}
+            ? `Uyku: ${formatHours(value)} sa`
+            : `Egzersiz: ${value.toLocaleString('tr-TR')} dk`}
       </div>
     </div>
   );
@@ -152,10 +152,10 @@ const HealthView = ({
       const sleepHrs =
         daySleepLogs.length > 0
           ? Math.round(
-              (daySleepLogs.reduce((sum, item) => sum + (Number(item.hours) || 0), 0) /
-                daySleepLogs.length) *
-                10
-            ) / 10
+            (daySleepLogs.reduce((sum, item) => sum + (Number(item.hours) || 0), 0) /
+              daySleepLogs.length) *
+            10
+          ) / 10
           : 0;
 
       return {
@@ -192,7 +192,10 @@ const HealthView = ({
   };
 
   const handleSwitchActivityTag = (nextTag) => {
+    if (nextTag === activityTag) return;
     setActivityTag(nextTag);
+    setActivityTitle('');
+    setActivityNote('');
     setActivityError('');
   };
 
@@ -363,14 +366,12 @@ const HealthView = ({
                   return (
                     <div
                       key={idx}
-                      title={`${idx + 1}. bardak (${((idx + 1) * WATER_GOAL_STEP_ML).toLocaleString('tr-TR')} ml) — ${
-                        filled ? 'Tamamlandı' : 'Bekliyor'
-                      }`}
-                      className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg border-2 flex items-center justify-center transition-colors shrink-0 ${
-                        filled
-                          ? 'bg-coral border-ink shadow-brutal-sm'
-                          : 'bg-cream border-ink/25'
-                      }`}
+                      title={`${idx + 1}. bardak (${((idx + 1) * WATER_GOAL_STEP_ML).toLocaleString('tr-TR')} ml) — ${filled ? 'Tamamlandı' : 'Bekliyor'
+                        }`}
+                      className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg border-2 flex items-center justify-center transition-colors shrink-0 ${filled
+                        ? 'bg-coral border-ink shadow-brutal-sm'
+                        : 'bg-cream border-ink/25'
+                        }`}
                     >
                       <Droplets
                         className={`w-3.5 h-3.5 ${filled ? 'text-ink' : 'text-ink/30'}`}
@@ -463,8 +464,8 @@ const HealthView = ({
                   <p className="text-xs font-medium text-ink/65 tabular-nums">
                     {latestSleep
                       ? `Son: ${formatHours(latestSleep.hours)} sa · Ort: ${formatHours(
-                          averageSleepHours
-                        )} sa`
+                        averageSleepHours
+                      )} sa`
                       : 'Düzenli uyku enerjini korur'}
                   </p>
                 </div>
@@ -498,7 +499,7 @@ const HealthView = ({
                   min="1"
                   max="16"
                   step="0.5"
-                  placeholder="Ör. 6.5"
+                  placeholder="Ör. 6.5 Saat"
                   value={sleepHours}
                   onChange={(e) => setSleepHours(e.target.value)}
                   className="nb-input flex-1 min-w-0 text-xs sm:text-sm tabular-nums"
@@ -580,7 +581,7 @@ const HealthView = ({
                 Aktivite &amp; Alışkanlık Günlüğü
               </h2>
               <p className="text-xs text-ink/70 font-medium">
-                Egzersiz veya sağlıklı beslenme kaydını hızlıca ekle.
+                Egzersiz veya beslenme kaydını hızlıca ekle.
               </p>
             </div>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-lime border border-ink text-[11px] font-bold text-ink shrink-0">
@@ -590,7 +591,7 @@ const HealthView = ({
           </div>
 
           <form onSubmit={handleActivitySubmit} className="nb-card-sm p-3.5 bg-cream space-y-3">
-            {/* Two clear categories: Egzersiz & Sağlıklı Beslenme */}
+            {/* Two clear categories: Egzersiz & Beslenme */}
             <div className="flex flex-wrap gap-1.5">
               {HEALTH_ACTIVITY_TAGS.map((tag) => {
                 const Icon = TAG_ICON_MAP[tag.icon] || Dumbbell;
@@ -600,11 +601,10 @@ const HealthView = ({
                     key={tag.key}
                     type="button"
                     onClick={() => handleSwitchActivityTag(tag.key)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 text-xs font-bold transition-colors ${
-                      active
-                        ? `${tag.bgClass} border-ink shadow-brutal-sm text-ink`
-                        : 'bg-card border-ink/30 text-ink/75 hover:border-ink'
-                    }`}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 text-xs font-bold transition-colors ${active
+                      ? `${tag.bgClass} border-ink shadow-brutal-sm text-ink`
+                      : 'bg-card border-ink/30 text-ink/75 hover:border-ink'
+                      }`}
                   >
                     <Icon className="w-3.5 h-3.5 shrink-0" />
                     <span>{tag.label}</span>
@@ -628,11 +628,10 @@ const HealthView = ({
                           key={meal}
                           type="button"
                           onClick={() => setMealType(meal)}
-                          className={`px-2.5 py-1 rounded-lg border-2 text-xs font-bold transition-colors ${
-                            active
-                              ? 'bg-sun border-ink shadow-brutal-sm text-ink'
-                              : 'bg-card border-ink/25 text-ink/70 hover:border-ink'
-                          }`}
+                          className={`px-2.5 py-1 rounded-lg border-2 text-xs font-bold transition-colors ${active
+                            ? 'bg-sun border-ink shadow-brutal-sm text-ink'
+                            : 'bg-card border-ink/25 text-ink/70 hover:border-ink'
+                            }`}
                         >
                           {meal}
                         </button>
@@ -664,11 +663,10 @@ const HealthView = ({
                         setActivityTitle(suggestion);
                         setActivityError('');
                       }}
-                      className={`px-2.5 py-1 rounded-lg border-2 text-xs font-bold transition-colors ${
-                        activityTitle === suggestion
-                          ? 'bg-coral/60 border-ink text-ink'
-                          : 'bg-card border-ink/25 text-ink/75 hover:border-ink'
-                      }`}
+                      className={`px-2.5 py-1 rounded-lg border-2 text-xs font-bold transition-colors ${activityTitle === suggestion
+                        ? 'bg-coral/60 border-ink text-ink'
+                        : 'bg-card border-ink/25 text-ink/75 hover:border-ink'
+                        }`}
                     >
                       {suggestion}
                     </button>
@@ -713,9 +711,8 @@ const HealthView = ({
 
             <button
               type="submit"
-              className={`nb-btn w-full sm:w-auto px-5 py-2 text-sm text-ink ${
-                isNutritionMode ? 'bg-sun hover:bg-sun/85' : 'bg-coral hover:opacity-90'
-              }`}
+              className={`nb-btn w-full sm:w-auto px-5 py-2 text-sm text-ink ${isNutritionMode ? 'bg-sun hover:bg-sun/85' : 'bg-coral hover:opacity-90'
+                }`}
             >
               {isNutritionMode ? 'Öğünü Kaydet (+30 XP)' : 'Aktiviteyi Kaydet (+30 XP)'}
             </button>
@@ -742,9 +739,8 @@ const HealthView = ({
                   const TagIcon = TAG_ICON_MAP[tagMeta.icon] || Dumbbell;
                   const headingText = isNutrition
                     ? `${entry.mealType ? `${entry.mealType} · ` : ''}${entry.title}`
-                    : `${entry.title}${
-                        Number(entry.durationMin) > 0 ? ` · ${entry.durationMin} dk` : ''
-                      }`;
+                    : `${entry.title}${Number(entry.durationMin) > 0 ? ` · ${entry.durationMin} dk` : ''
+                    }`;
 
                   return (
                     <li
@@ -805,27 +801,24 @@ const HealthView = ({
               <button
                 type="button"
                 onClick={() => setChartMode('water')}
-                className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-colors ${
-                  chartMode === 'water' ? 'bg-coral border border-ink text-ink' : 'text-ink/70'
-                }`}
+                className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-colors ${chartMode === 'water' ? 'bg-coral border border-ink text-ink' : 'text-ink/70'
+                  }`}
               >
                 Su (ml)
               </button>
               <button
                 type="button"
                 onClick={() => setChartMode('activity')}
-                className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-colors ${
-                  chartMode === 'activity' ? 'bg-lime border border-ink text-ink' : 'text-ink/70'
-                }`}
+                className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-colors ${chartMode === 'activity' ? 'bg-lime border border-ink text-ink' : 'text-ink/70'
+                  }`}
               >
                 Egzersiz (dk)
               </button>
               <button
                 type="button"
                 onClick={() => setChartMode('sleep')}
-                className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-colors ${
-                  chartMode === 'sleep' ? 'bg-sun border border-ink text-ink' : 'text-ink/70'
-                }`}
+                className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-colors ${chartMode === 'sleep' ? 'bg-sun border border-ink text-ink' : 'text-ink/70'
+                  }`}
               >
                 Uyku (sa)
               </button>
@@ -859,15 +852,15 @@ const HealthView = ({
                     chartMode === 'water'
                       ? 'waterMl'
                       : chartMode === 'sleep'
-                      ? 'sleepHrs'
-                      : 'activityMin'
+                        ? 'sleepHrs'
+                        : 'activityMin'
                   }
                   fill={
                     chartMode === 'water'
                       ? '#FF8B70'
                       : chartMode === 'sleep'
-                      ? '#FFD65A'
-                      : '#B8F36B'
+                        ? '#FFD65A'
+                        : '#B8F36B'
                   }
                   stroke="#202020"
                   strokeWidth={2}
@@ -882,8 +875,8 @@ const HealthView = ({
             {chartMode === 'water'
               ? `Son 7 gündeki toplam su tüketimin (ml). Hedef: günde ${waterGoalMl.toLocaleString('tr-TR')} ml.`
               : chartMode === 'sleep'
-              ? 'Son 7 gündeki günlük ortalama uyku süren (sa).'
-              : 'Son 7 gündeki toplam egzersiz süren (dk).'}
+                ? 'Son 7 gündeki günlük ortalama uyku süren (sa).'
+                : 'Son 7 gündeki toplam egzersiz süren (dk).'}
           </p>
         </section>
       </div>

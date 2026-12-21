@@ -14,7 +14,8 @@ import {
   Play,
   Pause,
   RotateCcw,
-  CheckCircle2,
+  Volume2,
+  VolumeX,
   GraduationCap,
   Languages,
   Wrench,
@@ -73,18 +74,36 @@ const KnowledgeView = ({
     topic,
     secondsLeft,
     isRunning,
+    soundEnabled,
+    onToggleSound,
     onSelectPreset: handleSelectPreset,
+    onSetCustomMinutes,
     onChangeTopic: setTopic,
     onToggleRunning: handleToggleRunning,
     onReset: handleResetTimer,
-    onManualComplete: handleManualComplete,
   } = focusTimer;
+
+  const [customMinutes, setCustomMinutes] = useState('');
+  const [customError, setCustomError] = useState('');
 
   const [logTag, setLogTag] = useState('reading');
   const [logTitle, setLogTitle] = useState('');
   const [logAmount, setLogAmount] = useState('25');
   const [logUnit, setLogUnit] = useState('sayfa');
   const [logError, setLogError] = useState('');
+
+  const handleApplyCustomMinutes = (e) => {
+    e.preventDefault();
+    const parsed = Number(customMinutes);
+    if (!Number.isInteger(parsed) || parsed < 5 || parsed > 120) {
+      setCustomError('Lütfen 5 ile 120 arasında tam sayı dakika gir.');
+      return;
+    }
+    if (onSetCustomMinutes && onSetCustomMinutes(parsed)) {
+      setCustomError('');
+      setCustomMinutes('');
+    }
+  };
 
   const totalPresetSeconds = activePreset.minutes * 60;
   const timerPercent = Math.min(
@@ -183,46 +202,97 @@ const KnowledgeView = ({
         {/* Pomodoro / Focus Timer */}
         <section className="nb-card p-4 sm:p-5 bg-card lg:col-span-5 space-y-4">
           <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-10 h-10 rounded-xl bg-sun border-2 border-ink shadow-brutal-sm flex items-center justify-center shrink-0">
                 <Timer className="w-5 h-5 text-ink" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h2 className="font-display text-lg font-bold text-ink leading-tight">
                   Odak Zamanlayıcısı
                 </h2>
                 <p className="text-xs font-medium text-ink/65">
-                  Tamamlandığında Bilgi XP kazandırır.
+                  Süre bitince otomatik kaydedilir ve Bilgi XP verir.
                 </p>
               </div>
             </div>
-            {!activePreset.isBreak && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-lime border border-ink text-[11px] font-bold text-ink shrink-0">
-                <Sparkles className="w-3 h-3 shrink-0" />
-                +{activePreset.xp} XP
-              </span>
-            )}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={onToggleSound}
+                className={`p-1.5 rounded-lg border-2 border-ink shadow-brutal-sm transition-colors ${
+                  soundEnabled ? 'bg-card hover:bg-cream text-ink' : 'bg-cream text-ink/60'
+                }`}
+                title={soundEnabled ? 'Ses Açık (Kapat)' : 'Ses Kapalı (Aç)'}
+                aria-label={soundEnabled ? 'Ses Açık' : 'Ses Kapalı'}
+                aria-pressed={soundEnabled}
+              >
+                {soundEnabled ? (
+                  <Volume2 className="w-4 h-4" />
+                ) : (
+                  <VolumeX className="w-4 h-4" />
+                )}
+              </button>
+              {!activePreset.isBreak && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-lime border border-ink text-[11px] font-bold text-ink shrink-0">
+                  <Sparkles className="w-3 h-3 shrink-0" />
+                  +{activePreset.xp} XP
+                </span>
+              )}
+            </div>
           </div>
 
           {/* Presets */}
-          <div className="grid grid-cols-3 gap-1.5">
-            {FOCUS_PRESETS.map((preset) => {
-              const selected = preset.id === presetId;
-              return (
+          <div className="space-y-2">
+            <div className="grid grid-cols-3 gap-1.5">
+              {FOCUS_PRESETS.map((preset) => {
+                const selected = preset.id === presetId;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => {
+                      setCustomError('');
+                      handleSelectPreset(preset);
+                    }}
+                    className={`py-2 px-1.5 rounded-xl border-2 text-[11px] sm:text-xs font-bold transition-colors whitespace-nowrap ${
+                      selected
+                        ? `${preset.bgClass} border-ink shadow-brutal-sm text-ink`
+                        : 'bg-cream border-ink/30 text-ink/70 hover:border-ink'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Custom Duration Input (5-120 integer minutes) */}
+            <form onSubmit={handleApplyCustomMinutes} className="space-y-1.5">
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min="5"
+                  max="120"
+                  step="1"
+                  placeholder="Özel süre (5–120 dk)"
+                  value={customMinutes}
+                  onChange={(e) => setCustomMinutes(e.target.value)}
+                  className="nb-input flex-1 min-w-0 py-1.5 px-2.5 text-xs tabular-nums"
+                  aria-label="Özel odak süresi (dakika)"
+                />
                 <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => handleSelectPreset(preset)}
-                  className={`py-2 px-1.5 rounded-xl border-2 text-[11px] sm:text-xs font-bold transition-colors whitespace-nowrap ${
-                    selected
-                      ? `${preset.bgClass} border-ink shadow-brutal-sm text-ink`
-                      : 'bg-cream border-ink/30 text-ink/70 hover:border-ink'
-                  }`}
+                  type="submit"
+                  className="nb-btn px-3 py-1.5 bg-sun hover:bg-sun/85 text-xs text-ink shrink-0"
                 >
-                  {preset.label}
+                  Ayarla
                 </button>
-              );
-            })}
+              </div>
+              {customError && (
+                <p className="text-[11px] font-bold text-ink bg-coral/40 border border-ink rounded-lg px-2 py-1">
+                  {customError}
+                </p>
+              )}
+            </form>
           </div>
 
           {/* Topic Input */}
@@ -282,19 +352,6 @@ const KnowledgeView = ({
               <span>Sıfırla</span>
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={handleManualComplete}
-            className="nb-btn w-full py-2 px-3 bg-sun hover:bg-sun/85 inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm text-ink"
-          >
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>
-              {activePreset.isBreak
-                ? 'Molayı Tamamla'
-                : `Oturumu Tamamla (+${activePreset.xp} XP)`}
-            </span>
-          </button>
 
           {/* Recent Focus Sessions */}
           {recentFocusSessions.length > 0 && (

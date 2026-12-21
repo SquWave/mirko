@@ -94,12 +94,13 @@ const Dashboard = ({
         );
       case 'credit_card_statements':
         return (
-          <CreditCardStatementsWidget
-            key={widgetId}
-            transactions={transactions}
-            accounts={accounts}
-            privacyMode={privacyMode}
-          />
+          <div key={widgetId} className="md:col-span-2">
+            <CreditCardStatementsWidget
+              transactions={transactions}
+              accounts={accounts}
+              privacyMode={privacyMode}
+            />
+          </div>
         );
       default:
         return null;

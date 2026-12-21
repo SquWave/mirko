@@ -11,8 +11,6 @@ import {
 import {
   Lock,
   CheckCircle2,
-  Database,
-  RotateCcw,
   Calendar,
   Radar as RadarIcon,
   Flame,
@@ -53,7 +51,7 @@ const formatUnlockDate = (isoString) => {
   return date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
 };
 
-const ProfileView = ({ onLoadDemoData, onResetAllData }) => {
+const ProfileView = () => {
   const {
     totalXp,
     levelProgress,
@@ -122,10 +120,10 @@ const ProfileView = ({ onLoadDemoData, onResetAllData }) => {
       const statusText = isInCurrentStreak
         ? 'Aktif (Mevcut seri)'
         : isActive
-        ? 'Aktif gün'
-        : isToday
-        ? 'Bugün (Henüz kayıt yok)'
-        : 'Kayıt yok';
+          ? 'Aktif gün'
+          : isToday
+            ? 'Bugün (Henüz kayıt yok)'
+            : 'Kayıt yok';
 
       return {
         dateKey,
@@ -169,79 +167,54 @@ const ProfileView = ({ onLoadDemoData, onResetAllData }) => {
     <div className="space-y-6 pb-8">
       {/* Page Title */}
       <div>
-        <span className="inline-block text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-lg bg-lime border-2 border-ink mb-1.5">
-          Başarımlar &amp; Özet
-        </span>
         <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink">
           Profil &amp; Başarımlar
         </h1>
         <p className="text-sm text-ink/70 font-medium mt-0.5">
-          Yaşam dengeni, 30 günlük serini ve 16 rozet koleksiyonunu keşfet.
+          Yaşam dengeni, günlük serini ve rozet koleksiyonunu keşfet.
         </p>
       </div>
 
       {/* Summary & Data Management Card */}
       <section className="nb-card p-4 sm:p-6 bg-card space-y-5">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-4 min-w-0">
           {/* Portrait + Level Block */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4 min-w-0 flex-1">
-            <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-card border-2 border-ink shadow-brutal-sm p-2 flex items-center justify-center shrink-0">
-              <img
-                src={portraitSrc}
-                alt={isLowActivity ? 'Mirko dinlenme modunda' : 'Mirko profil portresi'}
-                className="w-full h-full object-contain select-none pointer-events-none"
-                draggable={false}
-              />
-            </div>
-
-            <div className="min-w-0 flex-1 space-y-2.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink">
-                  Seviye {levelProgress.level}
-                </h2>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-sun border-2 border-ink text-xs font-bold text-ink">
-                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                  {totalXp.toLocaleString('tr-TR')} XP
-                </span>
-              </div>
-
-              <div className="space-y-1 max-w-md">
-                <div className="flex flex-wrap justify-between gap-1 text-xs font-bold text-ink/80">
-                  <span>
-                    {levelProgress.currentLevelXp} / {levelProgress.xpForNextLevel} XP
-                  </span>
-                  <span>
-                    Seviye {formatLevelDative(levelProgress.level + 1)} {levelProgress.xpRemaining} XP kaldı
-                  </span>
-                </div>
-                <div className="w-full h-3.5 rounded-full bg-cream border-2 border-ink overflow-hidden">
-                  <div
-                    className="h-full bg-sun"
-                    style={{ width: `${levelProgress.progressPercent}%` }}
-                  />
-                </div>
-              </div>
-            </div>
+          <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-card border-2 border-ink shadow-brutal-sm p-2 flex items-center justify-center shrink-0">
+            <img
+              src={portraitSrc}
+              alt={isLowActivity ? 'Mirko dinlenme modunda' : 'Mirko profil portresi'}
+              className="w-full h-full object-contain select-none pointer-events-none"
+              draggable={false}
+            />
           </div>
 
-          {/* Data Actions */}
-          <div className="flex flex-col sm:flex-row md:flex-col gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onLoadDemoData}
-              className="nb-btn inline-flex items-center justify-center gap-2 px-4 py-2 bg-lime hover:bg-lime/85 text-xs sm:text-sm text-ink whitespace-nowrap"
-            >
-              <Database className="w-4 h-4 shrink-0" />
-              <span>Demo Verisini Yükle</span>
-            </button>
-            <button
-              type="button"
-              onClick={onResetAllData}
-              className="nb-btn inline-flex items-center justify-center gap-2 px-4 py-2 bg-coral hover:bg-coral/85 text-xs sm:text-sm text-ink whitespace-nowrap"
-            >
-              <RotateCcw className="w-4 h-4 shrink-0" />
-              <span>Verileri Sıfırla</span>
-            </button>
+          <div className="min-w-0 flex-1 space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink">
+                Seviye {levelProgress.level}
+              </h2>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-sun border-2 border-ink text-xs font-bold text-ink">
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                {totalXp.toLocaleString('tr-TR')} XP
+              </span>
+            </div>
+
+            <div className="space-y-1 max-w-md">
+              <div className="flex flex-wrap justify-between gap-1 text-xs font-bold text-ink/80">
+                <span>
+                  {levelProgress.currentLevelXp} / {levelProgress.xpForNextLevel} XP
+                </span>
+                <span>
+                  Seviye {formatLevelDative(levelProgress.level + 1)} {levelProgress.xpRemaining} XP kaldı
+                </span>
+              </div>
+              <div className="w-full h-3.5 rounded-full bg-cream border-2 border-ink overflow-hidden">
+                <div
+                  className="h-full bg-sun"
+                  style={{ width: `${levelProgress.progressPercent}%` }}
+                />
+              </div>
+            </div>
           </div>
         </div>
 
@@ -392,9 +365,8 @@ const ProfileView = ({ onLoadDemoData, onResetAllData }) => {
                   title={day.tooltip}
                   aria-label={day.tooltip}
                   onClick={() => setSelectedDayKey(day.dateKey)}
-                  className={`relative aspect-square rounded-xl border-2 flex flex-col items-center justify-center transition-colors focus:outline-none ${bgClass} ${
-                    day.isToday ? 'ring-2 ring-ink ring-offset-1 ring-offset-card' : ''
-                  } ${isSelected ? 'scale-[1.03]' : ''}`}
+                  className={`relative aspect-square rounded-xl border-2 flex flex-col items-center justify-center transition-colors focus:outline-none ${bgClass} ${day.isToday ? 'ring-2 ring-ink ring-offset-1 ring-offset-card' : ''
+                    } ${isSelected ? 'scale-[1.03]' : ''}`}
                 >
                   <span className="font-display text-xs sm:text-sm font-bold leading-none">
                     {day.dayNumber}
@@ -469,11 +441,10 @@ const ProfileView = ({ onLoadDemoData, onResetAllData }) => {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setSelectedCategory(tab.key)}
-                  className={`px-2.5 py-1.5 rounded-xl border-2 text-xs font-bold transition-colors whitespace-nowrap ${
-                    active
-                      ? `${tab.colorClass} border-ink shadow-brutal-sm text-ink`
-                      : 'bg-cream border-ink/25 text-ink/70 hover:border-ink'
-                  }`}
+                  className={`px-2.5 py-1.5 rounded-xl border-2 text-xs font-bold transition-colors whitespace-nowrap ${active
+                    ? `${tab.colorClass} border-ink shadow-brutal-sm text-ink`
+                    : 'bg-cream border-ink/25 text-ink/70 hover:border-ink'
+                    }`}
                 >
                   {tab.label} ({tab.count})
                 </button>
@@ -509,18 +480,16 @@ const ProfileView = ({ onLoadDemoData, onResetAllData }) => {
                     return (
                       <div
                         key={badge.id}
-                        className={`rounded-2xl border-2 p-3.5 sm:p-4 flex items-start gap-3 transition-colors ${
-                          badge.unlocked
-                            ? 'bg-card border-ink shadow-brutal-sm'
-                            : 'bg-cream/65 border-dashed border-ink/35'
-                        }`}
+                        className={`rounded-2xl border-2 p-3.5 sm:p-4 flex items-start gap-3 transition-colors ${badge.unlocked
+                          ? 'bg-card border-ink shadow-brutal-sm'
+                          : 'bg-cream/65 border-dashed border-ink/35'
+                          }`}
                       >
                         <div
-                          className={`w-11 h-11 rounded-xl border-2 flex items-center justify-center shrink-0 ${
-                            badge.unlocked
-                              ? `${category.colorClass} border-ink shadow-brutal-sm`
-                              : 'bg-card border-ink/30 opacity-70'
-                          }`}
+                          className={`w-11 h-11 rounded-xl border-2 flex items-center justify-center shrink-0 ${badge.unlocked
+                            ? `${category.colorClass} border-ink shadow-brutal-sm`
+                            : 'bg-card border-ink/30 opacity-70'
+                            }`}
                         >
                           <Icon className="w-5 h-5 text-ink" />
                         </div>
@@ -528,9 +497,8 @@ const ProfileView = ({ onLoadDemoData, onResetAllData }) => {
                         <div className="min-w-0 flex-1 space-y-1.5">
                           <div className="flex items-start justify-between gap-2">
                             <h3
-                              className={`font-display text-sm font-bold leading-tight break-words ${
-                                badge.unlocked ? 'text-ink' : 'text-ink/80'
-                              }`}
+                              className={`font-display text-sm font-bold leading-tight break-words ${badge.unlocked ? 'text-ink' : 'text-ink/80'
+                                }`}
                             >
                               {badge.title}
                             </h3>

@@ -126,7 +126,7 @@ const SavingsGoalsCard = ({
               </span>
             </div>
             <p className="text-xs sm:text-sm text-ink/70 font-medium">
-              Hedefine her katkı yaptığında birikimin büyür ve Finans XP kazanırsın.
+              Hedefine en az 50 ₺ katkı yaptığında birikimin büyür ve +30 Finans XP kazanırsın.
             </p>
           </div>
         </div>

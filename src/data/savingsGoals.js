@@ -1,4 +1,5 @@
 export const SAVINGS_GOALS_STORAGE_KEY = 'mirko_savings_goals';
+export const MIN_SAVINGS_XP_CONTRIBUTION = 50;
 
 /**
  * @typedef {'lime' | 'sun' | 'coral'} GoalAccent
