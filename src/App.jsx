@@ -946,6 +946,7 @@ const AppShell = ({ initialCategories }) => {
             onCompleteBudgetCheck={handleCompleteBudgetCheck}
             isWaterGoalReached={isWaterGoalReached}
             waterGoalMl={waterGoalMl}
+            todayWaterMl={todayWaterMl}
             onQuickWater={(ml) => handleLogWater(ml, { showXpToast: false })}
             focusMinutes={activeFocusPreset.minutes}
             isFocusRunning={focusIsRunning}

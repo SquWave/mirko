@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import gsap from 'gsap';
 import {
   Flame,
@@ -35,6 +35,7 @@ const HubView = ({
   onCompleteBudgetCheck,
   isWaterGoalReached = false,
   waterGoalMl = 2000,
+  todayWaterMl = 0,
   onQuickWater,
   focusMinutes = 25,
   isFocusRunning = false,
@@ -54,11 +55,15 @@ const HubView = ({
 
   // Store reaction descriptor (key + params) so toggling TR/EN updates even an active speech bubble live
   const [activeReaction, setActiveReaction] = useState(null);
+  const [chatter, setChatter] = useState(null);
+  const [tapKey, setTapKey] = useState(0);
   const [floatingXp, setFloatingXp] = useState(null);
   const [reactionKey, setReactionKey] = useState(0);
   const [showAllActivities, setShowAllActivities] = useState(false);
 
   const poseTimerRef = useRef(null);
+  const chatterTimerRef = useRef(null);
+  const chatterIndexRef = useRef(-1);
   const xpTimerRef = useRef(null);
   const overallBarRef = useRef(null);
   const statBarRefs = useRef({});
@@ -80,6 +85,7 @@ const HubView = ({
   useEffect(() => {
     return () => {
       clearTimeout(poseTimerRef.current);
+      clearTimeout(chatterTimerRef.current);
       clearTimeout(xpTimerRef.current);
     };
   }, []);
@@ -133,8 +139,10 @@ const HubView = ({
         : { kind: 'stat', category: fallbackCategory };
 
       clearTimeout(poseTimerRef.current);
+      clearTimeout(chatterTimerRef.current);
       clearTimeout(xpTimerRef.current);
 
+      setChatter(null);
       setActiveReaction({ pose: targetPose, reaction });
       setReactionKey((prev) => prev + 1);
       setFloatingXp({
@@ -178,7 +186,9 @@ const HubView = ({
     }
 
     clearTimeout(poseTimerRef.current);
+    clearTimeout(chatterTimerRef.current);
     clearTimeout(xpTimerRef.current);
+    setChatter(null);
     setFloatingXp(null);
     setActiveReaction({
       pose: 'health',
@@ -198,6 +208,84 @@ const HubView = ({
     }
   }, [onLaunchFocus, onNavigate]);
 
+  const currentStreak = streak.current;
+
+  const chatterPool = useMemo(() => {
+    const pool = [];
+
+    if (levelProgress.xpRemaining > 0) {
+      pool.push({
+        kind: 'nextLevel',
+        nextLevel: levelProgress.level + 1,
+        xp: levelProgress.xpRemaining,
+      });
+    }
+
+    const remainingWater = Math.max(0, waterGoalMl - todayWaterMl);
+    if (remainingWater > 0) {
+      pool.push({ kind: 'waterRemaining', remaining: remainingWater });
+    } else {
+      pool.push({ kind: 'waterDone' });
+    }
+
+    if (currentStreak >= 3) {
+      pool.push({ kind: 'streakHigh', streak: currentStreak });
+    } else if (currentStreak === 0) {
+      pool.push({ kind: 'streakZero' });
+    }
+
+    const sortedStats = [...RPG_STAT_KEYS].sort(
+      (a, b) => statProgress[b].xp - statProgress[a].xp
+    );
+    const topKey = sortedStats[0];
+    const lowestKey = sortedStats[sortedStats.length - 1];
+    if (statProgress[topKey].xp - statProgress[lowestKey].xp >= 40) {
+      pool.push({ kind: 'balanceGap', topKey, lowestKey });
+    }
+
+    if (nextBadge) {
+      pool.push({
+        kind: 'badgeProgress',
+        unlocked: unlockedCount,
+        total: totalBadgeCount,
+        nextBadgeId: nextBadge.id,
+      });
+    }
+
+    pool.push({ kind: 'personality1' });
+    pool.push({ kind: 'personality2' });
+    pool.push({ kind: 'personality3' });
+
+    return pool;
+  }, [
+    levelProgress.level,
+    levelProgress.xpRemaining,
+    waterGoalMl,
+    todayWaterMl,
+    currentStreak,
+    statProgress,
+    nextBadge,
+    unlockedCount,
+    totalBadgeCount,
+  ]);
+
+  const handleMirkoTap = useCallback(() => {
+    // Do not override an active XP / celebration pose reaction
+    if (activeReactionSafe) return;
+    if (chatterPool.length === 0) return;
+
+    const nextIndex = (chatterIndexRef.current + 1) % chatterPool.length;
+    chatterIndexRef.current = nextIndex;
+
+    clearTimeout(chatterTimerRef.current);
+    setChatter(chatterPool[nextIndex]);
+    setTapKey((prev) => prev + 1);
+
+    chatterTimerRef.current = setTimeout(() => {
+      setChatter(null);
+    }, 6000);
+  }, [activeReactionSafe, chatterPool]);
+
   const getMascotMessage = () => {
     if (activeReactionSafe?.reaction) {
       const r = activeReactionSafe.reaction;
@@ -214,6 +302,42 @@ const HubView = ({
         return t('mirko.messages.healthGoalDone', { goal: waterGoalMl.toLocaleString(locale) });
       }
       return t(`mirko.messages.${r.category}`);
+    }
+
+    if (chatter) {
+      if (chatter.kind === 'nextLevel') {
+        return lang === 'tr'
+          ? t('mirko.chatter.nextLevel', {
+              targetDative: formatLevelDative(chatter.nextLevel),
+              xp: chatter.xp,
+            })
+          : t('mirko.chatter.nextLevel', {
+              level: chatter.nextLevel,
+              xp: chatter.xp,
+            });
+      }
+      if (chatter.kind === 'waterRemaining') {
+        return t('mirko.chatter.waterRemaining', {
+          remaining: chatter.remaining.toLocaleString(locale),
+        });
+      }
+      if (chatter.kind === 'streakHigh') {
+        return t('mirko.chatter.streakHigh', { streak: chatter.streak });
+      }
+      if (chatter.kind === 'balanceGap') {
+        return t('mirko.chatter.balanceGap', {
+          topStat: t(`stats.${chatter.topKey}`),
+          lowestStat: t(`stats.${chatter.lowestKey}`),
+        });
+      }
+      if (chatter.kind === 'badgeProgress') {
+        return t('mirko.chatter.badgeProgress', {
+          unlocked: chatter.unlocked,
+          total: chatter.total,
+          nextBadge: t(`badges.${chatter.nextBadgeId}.title`),
+        });
+      }
+      return t(`mirko.chatter.${chatter.kind}`);
     }
 
     if (isLowActivity) {
@@ -278,6 +402,8 @@ const HubView = ({
             message={getMascotMessage()}
             floatingXp={floatingXpSafe}
             reactionKey={reactionKey}
+            tapKey={tapKey}
+            onInteract={handleMirkoTap}
           />
         </div>
 

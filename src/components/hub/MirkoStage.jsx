@@ -16,9 +16,12 @@ const MirkoStage = ({
   message,
   floatingXp = null,
   reactionKey = 0,
+  tapKey = 0,
+  onInteract,
 }) => {
   const { t } = useLanguage();
   const imageRef = useRef(null);
+  const bubbleRef = useRef(null);
   const xpRef = useRef(null);
   const stageRef = useRef(null);
 
@@ -75,6 +78,59 @@ const MirkoStage = ({
     }
   }, [pose, reactionKey]);
 
+  // Playful hop / squash-and-stretch on direct click/tap (only when no XP pose animation is active)
+  useEffect(() => {
+    if (tapKey === 0) return;
+    if (pose !== 'idle' && pose !== 'tired') return;
+
+    const imgEl = imageRef.current;
+    const bubbleEl = bubbleRef.current;
+
+    if (imgEl) gsap.killTweensOf(imgEl);
+    if (bubbleEl) gsap.killTweensOf(bubbleEl);
+
+    if (prefersReducedMotion()) {
+      if (imgEl) gsap.set(imgEl, { clearProps: 'transform,opacity' });
+      if (bubbleEl) gsap.set(bubbleEl, { clearProps: 'transform,opacity' });
+      return;
+    }
+
+    if (imgEl) {
+      gsap
+        .timeline()
+        .to(imgEl, {
+          scaleX: 1.07,
+          scaleY: 0.92,
+          y: 4,
+          duration: 0.09,
+          ease: 'power2.out',
+          transformOrigin: '50% 95%',
+        })
+        .to(imgEl, {
+          scaleX: 0.95,
+          scaleY: 1.07,
+          y: -12,
+          duration: 0.16,
+          ease: 'power2.out',
+        })
+        .to(imgEl, {
+          scaleX: 1,
+          scaleY: 1,
+          y: 0,
+          duration: 0.34,
+          ease: 'back.out(2.2)',
+        });
+    }
+
+    if (bubbleEl) {
+      gsap.fromTo(
+        bubbleEl,
+        { scale: 0.95, y: 3 },
+        { scale: 1, y: 0, duration: 0.24, ease: 'back.out(2.4)' }
+      );
+    }
+  }, [tapKey, pose]);
+
   // Animate floating +XP indicator near Mirko
   useEffect(() => {
     const xpEl = xpRef.current;
@@ -128,17 +184,24 @@ const MirkoStage = ({
           </div>
         )}
 
-        <img
-          ref={imageRef}
-          src={imageSrc}
-          alt={imageAlt}
-          className="h-40 sm:h-44 w-auto max-w-full object-contain select-none pointer-events-none"
-          draggable={false}
-        />
+        <button
+          type="button"
+          onClick={onInteract}
+          aria-label={t('mirko.interactAria')}
+          className="flex items-center justify-center cursor-pointer transition-transform duration-150 hover:scale-[1.03] active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-card rounded-2xl"
+        >
+          <img
+            ref={imageRef}
+            src={imageSrc}
+            alt={imageAlt}
+            className="h-40 sm:h-44 w-auto max-w-full object-contain select-none pointer-events-none"
+            draggable={false}
+          />
+        </button>
       </div>
 
       {/* Mascot Speech Bubble with upward-pointing neo-brutalist tail */}
-      <div className="relative mt-1.5">
+      <div ref={bubbleRef} className="relative mt-1.5">
         <div
           aria-hidden="true"
           className="absolute -top-[7px] left-1/2 -translate-x-1/2 w-3.5 h-3.5 rotate-45 bg-cream border-l-2 border-t-2 border-ink z-10"
