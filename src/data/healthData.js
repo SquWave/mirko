@@ -2,18 +2,35 @@ import { toLocalDateKey, shiftDateKey } from '../rpg/rpgDemoData';
 
 export const HEALTH_DATA_STORAGE_KEY = 'mirko_health_data';
 export const WATER_DAILY_GOAL_ML = 2000;
+export const WATER_GOAL_MIN_ML = 1000;
+export const WATER_GOAL_MAX_ML = 5000;
+export const WATER_GOAL_STEP_ML = 250;
 
 export const TURKISH_DAY_SHORT = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 
 export const HEALTH_ACTIVITY_TAGS = [
   { key: 'exercise', label: 'Egzersiz', bgClass: 'bg-coral', icon: 'Dumbbell' },
-  { key: 'walking', label: 'Yürüyüş', bgClass: 'bg-lime', icon: 'Footprints' },
   { key: 'nutrition', label: 'Sağlıklı Beslenme', bgClass: 'bg-sun', icon: 'Salad' },
 ];
 
 export const HEALTH_TAG_MAP = Object.fromEntries(
   HEALTH_ACTIVITY_TAGS.map((tag) => [tag.key, tag])
 );
+
+export const EXERCISE_QUICK_SUGGESTIONS = ['Yürüyüş', 'Koşu', 'Antrenman', 'Esneme'];
+export const NUTRITION_MEAL_OPTIONS = ['Kahvaltı', 'Öğle', 'Akşam', 'Ara Öğün'];
+
+/**
+ * Clamp a water goal into the supported [1000, 5000] ml range in 250 ml increments.
+ * @param {number} value
+ * @returns {number}
+ */
+export const clampWaterGoal = (value) => {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return WATER_DAILY_GOAL_ML;
+  const rounded = Math.round(numeric / WATER_GOAL_STEP_ML) * WATER_GOAL_STEP_ML;
+  return Math.min(WATER_GOAL_MAX_ML, Math.max(WATER_GOAL_MIN_ML, rounded));
+};
 
 const daysAgoIso = (daysAgo, hour = 12, minute = 0) => {
   const date = new Date();
@@ -42,6 +59,7 @@ export const getLastSevenDays = () => {
 };
 
 export const createEmptyHealthData = () => ({
+  waterGoalMl: WATER_DAILY_GOAL_ML,
   waterLogs: [],
   sleepLogs: [],
   activityLogs: [],
@@ -119,8 +137,8 @@ export const createDemoHealthData = () => {
   const activityLogs = [
     {
       id: 'hact_demo_1',
-      tag: 'walking',
-      title: 'Kampüs içi akşam yürüyüşü',
+      tag: 'exercise',
+      title: 'Yürüyüş',
       durationMin: 35,
       note: 'Kütüphane dönüşü tempolu yürüyüş',
       dateKey: keyFor(1),
@@ -129,16 +147,16 @@ export const createDemoHealthData = () => {
     {
       id: 'hact_demo_2',
       tag: 'nutrition',
-      title: 'Evde dengeli öğle yemeği',
-      durationMin: 20,
-      note: 'Sebze ve protein ağırlıklı öğün',
+      mealType: 'Öğle',
+      title: 'Izgara tavuk ve salata',
+      note: '',
       dateKey: keyFor(2),
       timestamp: daysAgoIso(2, 13, 0),
     },
     {
       id: 'hact_demo_3',
-      tag: 'walking',
-      title: 'Sabah yürüyüşü',
+      tag: 'exercise',
+      title: 'Yürüyüş',
       durationMin: 45,
       note: 'Güne erken başlamak iyi geldi',
       dateKey: keyFor(3),
@@ -147,7 +165,7 @@ export const createDemoHealthData = () => {
     {
       id: 'hact_demo_4',
       tag: 'exercise',
-      title: 'Kuvvet ve esneme antrenmanı',
+      title: 'Antrenman',
       durationMin: 35,
       note: 'Evde vücut ağırlığı setleri',
       dateKey: keyFor(5),
@@ -156,23 +174,40 @@ export const createDemoHealthData = () => {
     {
       id: 'hact_demo_5',
       tag: 'nutrition',
-      title: 'Yulaflı kahvaltı hazırlığı',
-      durationMin: 15,
-      note: 'Dışarıdan fast food yerine ev kahvaltısı',
+      mealType: 'Kahvaltı',
+      title: 'Yulaf, yoğurt ve meyve',
+      note: '',
       dateKey: keyFor(6),
       timestamp: daysAgoIso(6, 9, 30),
     },
   ];
 
-  return { waterLogs, sleepLogs, activityLogs };
+  return {
+    waterGoalMl: WATER_DAILY_GOAL_ML,
+    waterLogs,
+    sleepLogs,
+    activityLogs,
+  };
+};
+
+const normalizeActivityLog = (item) => {
+  if (!item || typeof item !== 'object') return item;
+  // Migrate legacy 'walking' entries seamlessly to 'exercise'
+  if (item.tag === 'walking') {
+    return { ...item, tag: 'exercise' };
+  }
+  return item;
 };
 
 const normalizeHealthData = (raw) => {
   if (!raw || typeof raw !== 'object') return createEmptyHealthData();
   return {
+    waterGoalMl: clampWaterGoal(raw.waterGoalMl ?? WATER_DAILY_GOAL_ML),
     waterLogs: Array.isArray(raw.waterLogs) ? raw.waterLogs : [],
     sleepLogs: Array.isArray(raw.sleepLogs) ? raw.sleepLogs : [],
-    activityLogs: Array.isArray(raw.activityLogs) ? raw.activityLogs : [],
+    activityLogs: Array.isArray(raw.activityLogs)
+      ? raw.activityLogs.map(normalizeActivityLog)
+      : [],
   };
 };
 

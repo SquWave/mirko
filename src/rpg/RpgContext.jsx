@@ -50,6 +50,7 @@ export const RpgProvider = ({ children }) => {
    *   description?: string,
    *   xp: number,
    *   source?: string,
+   *   sourceId?: string | number,
    *   timestamp?: string,
    * }} payload
    * @returns {import('./rpgConfig').RpgActionResult | null}
@@ -104,6 +105,9 @@ export const RpgProvider = ({ children }) => {
       xp,
       timestamp,
       source: payload.source || 'manual',
+      ...(payload.sourceId !== undefined && payload.sourceId !== null
+        ? { sourceId: String(payload.sourceId) }
+        : {}),
     };
 
     const nextActivities = [activity, ...current.activities].slice(0, MAX_ACTIVITY_HISTORY);
@@ -149,6 +153,71 @@ export const RpgProvider = ({ children }) => {
 
     setLastActionResult(result);
     return result;
+  }, []);
+
+  /**
+   * Remove all activity entries linked to a deleted source record and subtract their XP safely (>= 0).
+   * Keeps already-unlocked badges intact.
+   * @param {string | number} sourceId
+   * @returns {{ removedCount: number, xpRemoved: number }}
+   */
+  const removeActivityBySourceId = useCallback((sourceId) => {
+    if (sourceId === undefined || sourceId === null || sourceId === '') {
+      return { removedCount: 0, xpRemoved: 0 };
+    }
+    const targetId = String(sourceId);
+    const current = stateRef.current;
+    const matched = current.activities.filter(
+      (activity) =>
+        activity.sourceId !== undefined &&
+        activity.sourceId !== null &&
+        String(activity.sourceId) === targetId
+    );
+
+    if (matched.length === 0) {
+      return { removedCount: 0, xpRemoved: 0 };
+    }
+
+    const deduction = { wealthXp: 0, healthXp: 0, knowledgeXp: 0 };
+    let totalRemovedXp = 0;
+
+    for (const item of matched) {
+      const statField = STAT_XP_FIELD[item.category];
+      const itemXp = Math.max(0, Math.round(Number(item.xp) || 0));
+      if (statField && itemXp > 0) {
+        deduction[statField] += itemXp;
+        totalRemovedXp += itemXp;
+      }
+    }
+
+    const nextStats = {
+      wealthXp: Math.max(0, current.stats.wealthXp - deduction.wealthXp),
+      healthXp: Math.max(0, current.stats.healthXp - deduction.healthXp),
+      knowledgeXp: Math.max(0, current.stats.knowledgeXp - deduction.knowledgeXp),
+    };
+
+    const nextActivities = current.activities.filter(
+      (activity) =>
+        !(
+          activity.sourceId !== undefined &&
+          activity.sourceId !== null &&
+          String(activity.sourceId) === targetId
+        )
+    );
+
+    const nextState = {
+      ...current,
+      stats: nextStats,
+      activities: nextActivities,
+      meta: {
+        ...current.meta,
+        lastActionAt: nextActivities[0]?.timestamp || null,
+      },
+    };
+
+    stateRef.current = nextState;
+    setState(nextState);
+    return { removedCount: matched.length, xpRemoved: totalRemovedXp };
   }, []);
 
   const clearLastActionResult = useCallback(() => {
@@ -239,6 +308,7 @@ export const RpgProvider = ({ children }) => {
       lastActionResult,
       ...derived,
       logAction,
+      removeActivityBySourceId,
       clearLastActionResult,
       loadDemoRpg,
       resetRpg,
@@ -248,6 +318,7 @@ export const RpgProvider = ({ children }) => {
       lastActionResult,
       derived,
       logAction,
+      removeActivityBySourceId,
       clearLastActionResult,
       loadDemoRpg,
       resetRpg,

@@ -24,19 +24,21 @@ import {
   ensureInitialSavingsGoalsSeed,
 } from './data/savingsGoals';
 import {
+  loadOrSeedKnowledgeData,
+  saveKnowledgeData,
+  createDemoKnowledgeData,
+  createEmptyKnowledgeData,
+  FOCUS_PRESETS,
+  LEARNING_TAG_MAP,
+} from './data/knowledgeData';
+import {
   loadOrSeedHealthData,
   saveHealthData,
   createDemoHealthData,
   createEmptyHealthData,
   HEALTH_TAG_MAP,
+  clampWaterGoal,
 } from './data/healthData';
-import {
-  loadOrSeedKnowledgeData,
-  saveKnowledgeData,
-  createDemoKnowledgeData,
-  createEmptyKnowledgeData,
-  LEARNING_TAG_MAP,
-} from './data/knowledgeData';
 import { RpgProvider, useRpg } from './rpg/RpgContext';
 import { RPG_STAT_META, formatLevelDative } from './rpg/rpgConfig';
 import { toLocalDateKey } from './rpg/rpgDemoData';
@@ -55,6 +57,30 @@ const NAV_ITEMS = [
 ];
 
 const VALID_TABS = new Set(NAV_ITEMS.map((item) => item.id));
+const DAILY_BUDGET_CHECK_KEY = 'mirko_daily_budget_check';
+
+const readDailyBudgetCheckDate = () => {
+  if (typeof window === 'undefined') return null;
+  try {
+    return localStorage.getItem(DAILY_BUDGET_CHECK_KEY);
+  } catch (error) {
+    console.error(`Error reading ${DAILY_BUDGET_CHECK_KEY}:`, error);
+    return null;
+  }
+};
+
+const writeDailyBudgetCheckDate = (dateKey) => {
+  if (typeof window === 'undefined') return;
+  try {
+    if (dateKey) {
+      localStorage.setItem(DAILY_BUDGET_CHECK_KEY, dateKey);
+    } else {
+      localStorage.removeItem(DAILY_BUDGET_CHECK_KEY);
+    }
+  } catch (error) {
+    console.error(`Error writing ${DAILY_BUDGET_CHECK_KEY}:`, error);
+  }
+};
 
 const readTabFromHash = () => {
   if (typeof window === 'undefined') return 'hub';
@@ -104,7 +130,7 @@ const AppShell = ({ initialCategories }) => {
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
   const toastIdRef = useRef(0);
-  const { loadDemoRpg, resetRpg, logAction } = useRpg();
+  const { loadDemoRpg, resetRpg, logAction, removeActivityBySourceId } = useRpg();
 
   const {
     data: transactions,
@@ -137,8 +163,32 @@ const AppShell = ({ initialCategories }) => {
 
   const [healthData, setHealthData] = useState(loadOrSeedHealthData);
   const [knowledgeData, setKnowledgeData] = useState(loadOrSeedKnowledgeData);
+  const [budgetCheckDate, setBudgetCheckDate] = useState(readDailyBudgetCheckDate);
+
+  // Lifted focus/Pomodoro timer state so Hub "Odak Başlat" can launch & preserve a running session across tabs
+  const [focusPresetId, setFocusPresetId] = useState(FOCUS_PRESETS[0].id);
+  const [focusTopic, setFocusTopic] = useState('');
+  const [focusSecondsLeft, setFocusSecondsLeft] = useState(FOCUS_PRESETS[0].minutes * 60);
+  const [focusIsRunning, setFocusIsRunning] = useState(false);
+
+  const activeFocusPreset = useMemo(
+    () => FOCUS_PRESETS.find((p) => p.id === focusPresetId) || FOCUS_PRESETS[0],
+    [focusPresetId]
+  );
 
   const { enabledWidgets, toggleWidget, setWidgets } = useWidgetPreferences();
+
+  const todayKey = toLocalDateKey();
+  const isBudgetCheckDoneToday = budgetCheckDate === todayKey;
+
+  const todayWaterMl = useMemo(() => {
+    return (healthData?.waterLogs || [])
+      .filter((item) => item.dateKey === todayKey)
+      .reduce((sum, item) => sum + (Number(item.amountMl) || 0), 0);
+  }, [healthData, todayKey]);
+
+  const waterGoalMl = clampWaterGoal(healthData?.waterGoalMl);
+  const isWaterGoalReached = todayWaterMl >= waterGoalMl;
 
   useEffect(() => {
     saveHealthData(healthData);
@@ -220,6 +270,7 @@ const AppShell = ({ initialCategories }) => {
           description: `${label} kaydedildi (${amountText})`,
           xp: 20,
           source: 'wealth_transaction',
+          sourceId: created?.id ?? tx.id,
         });
 
         handleActionFeedback(result, { showXpToast: true });
@@ -228,6 +279,14 @@ const AppShell = ({ initialCategories }) => {
       return created;
     },
     [addTransaction, logAction, handleActionFeedback]
+  );
+
+  const handleDeleteTransaction = useCallback(
+    async (id) => {
+      await removeTransaction(id);
+      removeActivityBySourceId(id);
+    },
+    [removeTransaction, removeActivityBySourceId]
   );
 
   const handleContributeGoal = useCallback(
@@ -253,11 +312,20 @@ const AppShell = ({ initialCategories }) => {
         description: `${goal.name} hedefine +${formatCurrency(appliedAmount)} eklendi`,
         xp: 30,
         source: 'savings_goal',
+        sourceId: goal.id,
       });
 
       handleActionFeedback(result, { showXpToast: true });
     },
     [updateSavingsGoal, logAction, handleActionFeedback]
+  );
+
+  const handleDeleteSavingsGoal = useCallback(
+    async (id) => {
+      await removeSavingsGoal(id);
+      removeActivityBySourceId(id);
+    },
+    [removeSavingsGoal, removeActivityBySourceId]
   );
 
   // Sync water intake entry into mirko_health_data (shared between Hub Quick Action & Sağlık view)
@@ -274,53 +342,71 @@ const AppShell = ({ initialCategories }) => {
       ...prev,
       waterLogs: [entry, ...prev.waterLogs],
     }));
+    return entry;
   }, []);
 
-  const handleDeleteWater = useCallback((id) => {
+  const handleDeleteWater = useCallback(
+    (id) => {
+      setHealthData((prev) => ({
+        ...prev,
+        waterLogs: prev.waterLogs.filter((item) => item.id !== id),
+      }));
+      removeActivityBySourceId(id);
+    },
+    [removeActivityBySourceId]
+  );
+
+  const handleCompleteBudgetCheck = useCallback(() => {
+    const currentDayKey = toLocalDateKey();
+    if (budgetCheckDate === currentDayKey) return null;
+
+    setBudgetCheckDate(currentDayKey);
+    writeDailyBudgetCheckDate(currentDayKey);
+
+    const result = logAction({
+      category: 'wealth',
+      title: 'Finans Kontrolü',
+      description: 'Günlük harcama özeti gözden geçirildi',
+      xp: 25,
+      source: 'hub_quick_action',
+    });
+
+    return result;
+  }, [budgetCheckDate, logAction]);
+
+  const handleUpdateWaterGoal = useCallback((nextGoalMl) => {
     setHealthData((prev) => ({
       ...prev,
-      waterLogs: prev.waterLogs.filter((item) => item.id !== id),
-    }));
-  }, []);
-
-  const appendQuickWorkout = useCallback(() => {
-    const nowIso = new Date().toISOString();
-    const entry = {
-      id: createRecordId('hact'),
-      tag: 'exercise',
-      title: 'Hızlı Egzersiz',
-      durationMin: 20,
-      note: 'Bugün ekranından eklendi',
-      dateKey: toLocalDateKey(nowIso),
-      timestamp: nowIso,
-    };
-    setHealthData((prev) => ({
-      ...prev,
-      activityLogs: [entry, ...prev.activityLogs],
-    }));
-  }, []);
-
-  const appendQuickFocus = useCallback(() => {
-    const nowIso = new Date().toISOString();
-    const entry = {
-      id: createRecordId('focus'),
-      presetId: 'focus_15',
-      label: '15 dk Hızlı',
-      durationMin: 15,
-      topic: 'Hızlı Odak Oturumu',
-      dateKey: toLocalDateKey(nowIso),
-      timestamp: nowIso,
-    };
-    setKnowledgeData((prev) => ({
-      ...prev,
-      focusSessions: [entry, ...prev.focusSessions],
+      waterGoalMl: clampWaterGoal(nextGoalMl),
     }));
   }, []);
 
   const handleLogWater = useCallback(
-    (amountMl) => {
+    (amountMl, { showXpToast = true } = {}) => {
       const ml = Math.max(1, Math.round(Number(amountMl) || 0));
-      appendWaterEntry(ml);
+      const canAwardXp = todayWaterMl < waterGoalMl;
+      const waterEntry = appendWaterEntry(ml);
+
+      if (!canAwardXp) {
+        if (showXpToast) {
+          toastIdRef.current += 1;
+          const toastId = toastIdRef.current;
+          clearTimeout(toastTimerRef.current);
+          setToast({
+            id: toastId,
+            leveledUp: false,
+            category: 'health',
+            variant: 'card',
+            title: `+${ml} ml Su Kaydedildi`,
+            subtitle: 'Günlük su hedefin tamamlandığı için ek XP verilmedi.',
+            badges: [],
+          });
+          toastTimerRef.current = setTimeout(() => {
+            setToast((current) => (current && current.id === toastId ? null : current));
+          }, 3200);
+        }
+        return { result: null, xpAwarded: false };
+      }
 
       const result = logAction({
         category: 'health',
@@ -328,11 +414,15 @@ const AppShell = ({ initialCategories }) => {
         description: `${ml} ml su içildi`,
         xp: 20,
         source: 'health_water',
+        sourceId: waterEntry.id,
       });
 
-      handleActionFeedback(result, { showXpToast: true });
+      if (showXpToast) {
+        handleActionFeedback(result, { showXpToast: true });
+      }
+      return { result, xpAwarded: true };
     },
-    [appendWaterEntry, logAction, handleActionFeedback]
+    [todayWaterMl, waterGoalMl, appendWaterEntry, logAction, handleActionFeedback]
   );
 
   const handleLogSleep = useCallback(
@@ -360,6 +450,7 @@ const AppShell = ({ initialCategories }) => {
         description: note ? `${hoursText} saat uyku (${note})` : `${hoursText} saat uyku kaydedildi`,
         xp: 25,
         source: 'health_sleep',
+        sourceId: entry.id,
       });
 
       handleActionFeedback(result, { showXpToast: true });
@@ -367,22 +458,29 @@ const AppShell = ({ initialCategories }) => {
     [logAction, handleActionFeedback]
   );
 
-  const handleDeleteSleep = useCallback((id) => {
-    setHealthData((prev) => ({
-      ...prev,
-      sleepLogs: prev.sleepLogs.filter((item) => item.id !== id),
-    }));
-  }, []);
+  const handleDeleteSleep = useCallback(
+    (id) => {
+      setHealthData((prev) => ({
+        ...prev,
+        sleepLogs: prev.sleepLogs.filter((item) => item.id !== id),
+      }));
+      removeActivityBySourceId(id);
+    },
+    [removeActivityBySourceId]
+  );
 
   const handleAddHealthActivity = useCallback(
-    ({ tag, title, durationMin, note }) => {
+    ({ tag, title, durationMin, mealType, note }) => {
       const nowIso = new Date().toISOString();
+      const isNutrition = tag === 'nutrition';
       const tagLabel = HEALTH_TAG_MAP[tag]?.label || 'Aktivite';
       const entry = {
         id: createRecordId('hact'),
         tag,
         title,
-        durationMin,
+        ...(isNutrition
+          ? { mealType: mealType || 'Ara Öğün' }
+          : { durationMin: Number(durationMin) || 0 }),
         note: note || '',
         dateKey: toLocalDateKey(nowIso),
         timestamp: nowIso,
@@ -392,12 +490,17 @@ const AppShell = ({ initialCategories }) => {
         activityLogs: [entry, ...prev.activityLogs],
       }));
 
+      const description = isNutrition
+        ? `${entry.mealType} · ${title}`
+        : `${title} · ${entry.durationMin} dk`;
+
       const result = logAction({
         category: 'health',
         title: tagLabel,
-        description: `${title} (${durationMin} dk)`,
+        description,
         xp: 30,
         source: 'health_activity',
+        sourceId: entry.id,
       });
 
       handleActionFeedback(result, { showXpToast: true });
@@ -405,12 +508,16 @@ const AppShell = ({ initialCategories }) => {
     [logAction, handleActionFeedback]
   );
 
-  const handleDeleteHealthActivity = useCallback((id) => {
-    setHealthData((prev) => ({
-      ...prev,
-      activityLogs: prev.activityLogs.filter((item) => item.id !== id),
-    }));
-  }, []);
+  const handleDeleteHealthActivity = useCallback(
+    (id) => {
+      setHealthData((prev) => ({
+        ...prev,
+        activityLogs: prev.activityLogs.filter((item) => item.id !== id),
+      }));
+      removeActivityBySourceId(id);
+    },
+    [removeActivityBySourceId]
+  );
 
   const handleCompleteFocusSession = useCallback(
     ({ preset, topic }) => {
@@ -457,11 +564,23 @@ const AppShell = ({ initialCategories }) => {
           : `${preset.minutes} dakikalık odak bloğu tamamlandı`,
         xp: preset.xp || 35,
         source: 'knowledge_focus',
+        sourceId: entry.id,
       });
 
       handleActionFeedback(result, { showXpToast: true });
     },
     [logAction, handleActionFeedback]
+  );
+
+  const handleDeleteFocusSession = useCallback(
+    (id) => {
+      setKnowledgeData((prev) => ({
+        ...prev,
+        focusSessions: prev.focusSessions.filter((item) => item.id !== id),
+      }));
+      removeActivityBySourceId(id);
+    },
+    [removeActivityBySourceId]
   );
 
   const handleAddLearningLog = useCallback(
@@ -494,6 +613,7 @@ const AppShell = ({ initialCategories }) => {
         description: `${title} (${amountValue} ${amountUnit})`,
         xp: 25,
         source: 'knowledge_log',
+        sourceId: entry.id,
       });
 
       handleActionFeedback(result, { showXpToast: true });
@@ -501,12 +621,73 @@ const AppShell = ({ initialCategories }) => {
     [logAction, handleActionFeedback]
   );
 
-  const handleDeleteLearningLog = useCallback((id) => {
-    setKnowledgeData((prev) => ({
-      ...prev,
-      learningLogs: prev.learningLogs.filter((item) => item.id !== id),
-    }));
+  const handleDeleteLearningLog = useCallback(
+    (id) => {
+      setKnowledgeData((prev) => ({
+        ...prev,
+        learningLogs: prev.learningLogs.filter((item) => item.id !== id),
+      }));
+      removeActivityBySourceId(id);
+    },
+    [removeActivityBySourceId]
+  );
+
+  const focusTopicRef = useRef(focusTopic);
+  const focusPresetRef = useRef(activeFocusPreset);
+  const completeFocusRef = useRef(handleCompleteFocusSession);
+
+  useEffect(() => {
+    focusTopicRef.current = focusTopic;
+    focusPresetRef.current = activeFocusPreset;
+    completeFocusRef.current = handleCompleteFocusSession;
+  }, [focusTopic, activeFocusPreset, handleCompleteFocusSession]);
+
+  // Countdown tick runs at AppShell level so switching tabs keeps an active focus session running
+  useEffect(() => {
+    if (!focusIsRunning) return undefined;
+
+    const intervalId = setInterval(() => {
+      setFocusSecondsLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(intervalId);
+          setFocusIsRunning(false);
+          const preset = focusPresetRef.current;
+          completeFocusRef.current({
+            preset,
+            topic: focusTopicRef.current.trim(),
+          });
+          return preset.minutes * 60;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(intervalId);
+  }, [focusIsRunning]);
+
+  const handleSelectFocusPreset = useCallback((preset) => {
+    setFocusIsRunning(false);
+    setFocusPresetId(preset.id);
+    setFocusSecondsLeft(preset.minutes * 60);
   }, []);
+
+  const handleToggleFocusTimer = useCallback(() => {
+    setFocusIsRunning((prev) => !prev);
+  }, []);
+
+  const handleResetFocusTimer = useCallback(() => {
+    setFocusIsRunning(false);
+    setFocusSecondsLeft(activeFocusPreset.minutes * 60);
+  }, [activeFocusPreset]);
+
+  const handleManualCompleteFocus = useCallback(() => {
+    setFocusIsRunning(false);
+    handleCompleteFocusSession({
+      preset: activeFocusPreset,
+      topic: focusTopic.trim(),
+    });
+    setFocusSecondsLeft(activeFocusPreset.minutes * 60);
+  }, [activeFocusPreset, focusTopic, handleCompleteFocusSession]);
 
   const handleNavigate = useCallback((tabId) => {
     const target = VALID_TABS.has(tabId) ? tabId : 'hub';
@@ -515,6 +696,13 @@ const AppShell = ({ initialCategories }) => {
       window.history.replaceState(null, '', `#${target}`);
     }
   }, []);
+
+  const handleLaunchFocusFromHub = useCallback(() => {
+    if (!focusIsRunning) {
+      setFocusIsRunning(true);
+    }
+    handleNavigate('knowledge');
+  }, [focusIsRunning, handleNavigate]);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -532,6 +720,12 @@ const AppShell = ({ initialCategories }) => {
     replaceSavingsGoals(createDemoSavingsGoals());
     setHealthData(createDemoHealthData());
     setKnowledgeData(createDemoKnowledgeData());
+    setBudgetCheckDate(null);
+    writeDailyBudgetCheckDate(null);
+    setFocusIsRunning(false);
+    setFocusPresetId(FOCUS_PRESETS[0].id);
+    setFocusSecondsLeft(FOCUS_PRESETS[0].minutes * 60);
+    setFocusTopic('');
     setWidgets(DEFAULT_DEMO_WIDGETS);
     dismissToast();
     loadDemoRpg();
@@ -544,6 +738,12 @@ const AppShell = ({ initialCategories }) => {
     replaceSavingsGoals([]);
     setHealthData(createEmptyHealthData());
     setKnowledgeData(createEmptyKnowledgeData());
+    setBudgetCheckDate(null);
+    writeDailyBudgetCheckDate(null);
+    setFocusIsRunning(false);
+    setFocusPresetId(FOCUS_PRESETS[0].id);
+    setFocusSecondsLeft(FOCUS_PRESETS[0].minutes * 60);
+    setFocusTopic('');
     setWidgets([]);
     dismissToast();
     resetRpg();
@@ -557,7 +757,7 @@ const AppShell = ({ initialCategories }) => {
             transactions={transactions}
             onAddTransaction={handleAddTransactionWithRpg}
             onUpdateTransaction={updateTransaction}
-            onDeleteTransaction={removeTransaction}
+            onDeleteTransaction={handleDeleteTransaction}
             accounts={accounts}
             onAddAccount={addAccount}
             onUpdateAccount={updateAccount}
@@ -570,13 +770,14 @@ const AppShell = ({ initialCategories }) => {
             savingsGoals={savingsGoals}
             onAddGoal={addSavingsGoal}
             onContributeGoal={handleContributeGoal}
-            onDeleteGoal={removeSavingsGoal}
+            onDeleteGoal={handleDeleteSavingsGoal}
           />
         );
       case 'health':
         return (
           <HealthView
             healthData={healthData}
+            onUpdateWaterGoal={handleUpdateWaterGoal}
             onLogWater={handleLogWater}
             onDeleteWater={handleDeleteWater}
             onLogSleep={handleLogSleep}
@@ -589,9 +790,21 @@ const AppShell = ({ initialCategories }) => {
         return (
           <KnowledgeView
             knowledgeData={knowledgeData}
-            onCompleteFocusSession={handleCompleteFocusSession}
+            focusTimer={{
+              presetId: focusPresetId,
+              activePreset: activeFocusPreset,
+              topic: focusTopic,
+              secondsLeft: focusSecondsLeft,
+              isRunning: focusIsRunning,
+              onSelectPreset: handleSelectFocusPreset,
+              onChangeTopic: setFocusTopic,
+              onToggleRunning: handleToggleFocusTimer,
+              onReset: handleResetFocusTimer,
+              onManualComplete: handleManualCompleteFocus,
+            }}
             onAddLearningLog={handleAddLearningLog}
             onDeleteLearningLog={handleDeleteLearningLog}
+            onDeleteFocusSession={handleDeleteFocusSession}
           />
         );
       case 'profile':
@@ -607,9 +820,14 @@ const AppShell = ({ initialCategories }) => {
           <HubView
             onNavigate={handleNavigate}
             onActionFeedback={handleActionFeedback}
-            onQuickWater={appendWaterEntry}
-            onQuickWorkout={appendQuickWorkout}
-            onQuickFocus={appendQuickFocus}
+            isBudgetCheckDoneToday={isBudgetCheckDoneToday}
+            onCompleteBudgetCheck={handleCompleteBudgetCheck}
+            isWaterGoalReached={isWaterGoalReached}
+            waterGoalMl={waterGoalMl}
+            onQuickWater={(ml) => handleLogWater(ml, { showXpToast: false })}
+            focusMinutes={activeFocusPreset.minutes}
+            isFocusRunning={focusIsRunning}
+            onLaunchFocus={handleLaunchFocusFromHub}
           />
         );
     }

@@ -21,6 +21,7 @@
  * @property {number} xp
  * @property {string} timestamp
  * @property {string} [source]
+ * @property {string} [sourceId]
  *
  * @typedef {Object} UnlockedBadgeRecord
  * @property {string} id

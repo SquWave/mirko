@@ -259,6 +259,7 @@ export const createDemoRpgState = () => {
       xp: 85,
       timestamp: daysAgoIso(1, 21, 40),
       source: 'demo',
+      sourceId: 'focus_demo_1',
     },
     {
       id: 'act_demo_2',
@@ -268,6 +269,7 @@ export const createDemoRpgState = () => {
       xp: 55,
       timestamp: daysAgoIso(1, 21, 10),
       source: 'demo',
+      sourceId: 'water_demo_6',
     },
     // Day -2 (Wealth, Knowledge)
     {
@@ -278,6 +280,7 @@ export const createDemoRpgState = () => {
       xp: 70,
       timestamp: daysAgoIso(2, 20, 0),
       source: 'demo',
+      sourceId: 'learn_demo_1',
     },
     {
       id: 'act_demo_4',
@@ -287,6 +290,7 @@ export const createDemoRpgState = () => {
       xp: 45,
       timestamp: daysAgoIso(2, 18, 20),
       source: 'demo',
+      sourceId: 'tx_11',
     },
     // Day -3 (Health, Knowledge)
     {
@@ -297,6 +301,7 @@ export const createDemoRpgState = () => {
       xp: 85,
       timestamp: daysAgoIso(3, 15, 25),
       source: 'demo',
+      sourceId: 'learn_demo_2',
     },
     {
       id: 'act_demo_6',
@@ -306,6 +311,7 @@ export const createDemoRpgState = () => {
       xp: 75,
       timestamp: daysAgoIso(3, 8, 15),
       source: 'demo',
+      sourceId: 'hact_demo_3',
     },
     // Day -4 (Wealth)
     {
@@ -316,6 +322,7 @@ export const createDemoRpgState = () => {
       xp: 90,
       timestamp: daysAgoIso(4, 16, 40),
       source: 'demo',
+      sourceId: 'goal_emergency',
     },
     {
       id: 'act_demo_8',
@@ -325,6 +332,7 @@ export const createDemoRpgState = () => {
       xp: 85,
       timestamp: daysAgoIso(4, 13, 15),
       source: 'demo',
+      sourceId: 'tx_3',
     },
     // Day -5 (Health, Knowledge)
     {
@@ -335,6 +343,7 @@ export const createDemoRpgState = () => {
       xp: 80,
       timestamp: daysAgoIso(5, 19, 0),
       source: 'demo',
+      sourceId: 'hact_demo_4',
     },
     {
       id: 'act_demo_10',
@@ -344,6 +353,7 @@ export const createDemoRpgState = () => {
       xp: 80,
       timestamp: daysAgoIso(5, 14, 10),
       source: 'demo',
+      sourceId: 'learn_demo_4',
     },
     // Day -6 (Wealth, Health)
     {
@@ -354,6 +364,7 @@ export const createDemoRpgState = () => {
       xp: 60,
       timestamp: daysAgoIso(6, 20, 30),
       source: 'demo',
+      sourceId: 'sleep_demo_6',
     },
     {
       id: 'act_demo_12',

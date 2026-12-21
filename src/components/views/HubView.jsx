@@ -4,10 +4,11 @@ import {
   Flame,
   Trophy,
   Droplets,
-  Dumbbell,
   Timer,
   Wallet,
   Zap,
+  Check,
+  ArrowRight,
   Clock,
   ChevronDown,
   ChevronUp,
@@ -19,53 +20,9 @@ import { getRpgIcon } from '../../rpg/badgeIcons';
 import { prefersReducedMotion } from '../../utils/motion';
 import MirkoStage from '../hub/MirkoStage';
 
-const QUICK_ACTIONS = [
-  {
-    id: 'quick_water',
-    category: 'health',
-    label: '+250 ml Su',
-    title: 'Su İçildi',
-    description: '250 ml su kaydı eklendi',
-    xp: 20,
-    icon: Droplets,
-    bgClass: 'bg-coral',
-  },
-  {
-    id: 'quick_workout',
-    category: 'health',
-    label: 'Egzersiz Ekle',
-    title: 'Egzersiz',
-    description: 'Hızlı egzersiz (20 dk)',
-    xp: 30,
-    icon: Dumbbell,
-    bgClass: 'bg-coral',
-  },
-  {
-    id: 'quick_focus',
-    category: 'knowledge',
-    label: 'Odak Başlat',
-    title: 'Odak Oturumu',
-    description: '15 dk odak: Hızlı Odak Oturumu',
-    xp: 35,
-    icon: Timer,
-    bgClass: 'bg-sun',
-  },
-  {
-    id: 'quick_finance',
-    category: 'wealth',
-    label: 'Bütçe Kontrolü',
-    title: 'Finans Kontrolü',
-    description: 'Günlük harcama özeti gözden geçirildi',
-    xp: 25,
-    icon: Wallet,
-    bgClass: 'bg-lime',
-  },
-];
-
 const POSE_MESSAGES = {
   wealth: 'Finansına sahip çıkıyorsun! Her kayıt birikimini güçlendiriyor.',
   health: 'Harika enerji! Bedenine iyi baktıkça ritmin büyüyor.',
-  knowledge: 'Harika odak! Her çalışma bloğu seni hedefine yaklaştırıyor.',
 };
 
 const DEFAULT_ACTIVITY_LIMIT = 8;
@@ -73,9 +30,14 @@ const DEFAULT_ACTIVITY_LIMIT = 8;
 const HubView = ({
   onNavigate,
   onActionFeedback,
+  isBudgetCheckDoneToday = false,
+  onCompleteBudgetCheck,
+  isWaterGoalReached = false,
+  waterGoalMl = 2000,
   onQuickWater,
-  onQuickWorkout,
-  onQuickFocus,
+  focusMinutes = 25,
+  isFocusRunning = false,
+  onLaunchFocus,
 }) => {
   const {
     totalXp,
@@ -86,7 +48,6 @@ const HubView = ({
     unlockedCount,
     totalBadgeCount,
     nextBadge,
-    logAction,
   } = useRpg();
 
   const [activeReaction, setActiveReaction] = useState(null);
@@ -158,65 +119,83 @@ const HubView = ({
     });
   }, [levelProgress.progressPercent, wealthPct, healthPct, knowledgePct]);
 
-  const handleQuickAction = useCallback(
-    (action) => {
-      if (action.id === 'quick_water' && onQuickWater) {
-        onQuickWater(250);
-      } else if (action.id === 'quick_workout' && onQuickWorkout) {
-        onQuickWorkout();
-      } else if (action.id === 'quick_focus' && onQuickFocus) {
-        onQuickFocus();
-      }
+  const triggerMascotReaction = useCallback((result, fallbackCategory) => {
+    reactionIdRef.current += 1;
+    const reactionId = reactionIdRef.current;
+    const isCelebration = result.leveledUp || result.unlockedBadges.length > 0;
+    const targetPose = isCelebration ? 'levelup' : fallbackCategory;
 
-      const result = logAction({
-        category: action.category,
-        title: action.title,
-        description: action.description,
-        xp: action.xp,
-        source: 'hub_quick_action',
-      });
-      if (!result) return;
+    const reactionMessage = result.leveledUp
+      ? `Tebrikler! Seviye ${formatLevelDative(result.newLevel)} yükseldin!`
+      : result.unlockedBadges.length > 0
+      ? `Yeni rozet açıldı: ${result.unlockedBadges.map((b) => b.title).join(', ')}!`
+      : POSE_MESSAGES[fallbackCategory];
 
-      reactionIdRef.current += 1;
-      const reactionId = reactionIdRef.current;
-      const isCelebration = result.leveledUp || result.unlockedBadges.length > 0;
-      const targetPose = isCelebration ? 'levelup' : action.category;
+    clearTimeout(poseTimerRef.current);
+    clearTimeout(xpTimerRef.current);
 
-      const reactionMessage = result.leveledUp
-        ? `Tebrikler! Seviye ${formatLevelDative(result.newLevel)} yükseldin!`
-        : result.unlockedBadges.length > 0
-        ? `Yeni rozet açıldı: ${result.unlockedBadges.map((b) => b.title).join(', ')}!`
-        : POSE_MESSAGES[action.category];
+    setActiveReaction({ pose: targetPose, message: reactionMessage });
+    setReactionKey((prev) => prev + 1);
+    setFloatingXp({
+      id: reactionId,
+      amount: result.activity.xp,
+      category: isCelebration ? 'levelup' : fallbackCategory,
+    });
 
-      clearTimeout(poseTimerRef.current);
-      clearTimeout(xpTimerRef.current);
+    // Return smoothly to idle pose after ~2.5s (slightly longer for celebration)
+    poseTimerRef.current = setTimeout(
+      () => {
+        setActiveReaction(null);
+      },
+      isCelebration ? 3200 : 2500
+    );
 
-      setActiveReaction({ pose: targetPose, message: reactionMessage });
-      setReactionKey((prev) => prev + 1);
-      setFloatingXp({
-        id: reactionId,
-        amount: result.activity.xp,
-        category: isCelebration ? 'levelup' : action.category,
-      });
+    xpTimerRef.current = setTimeout(() => {
+      setFloatingXp((current) => (current && current.id === reactionId ? null : current));
+    }, 1550);
 
-      // Return smoothly to idle pose after ~2.5s (slightly longer for celebration)
-      poseTimerRef.current = setTimeout(
-        () => {
-          setActiveReaction(null);
-        },
-        isCelebration ? 3200 : 2500
-      );
+    if (onActionFeedback) {
+      onActionFeedback(result, { showXpToast: false });
+    }
+  }, [onActionFeedback]);
 
-      xpTimerRef.current = setTimeout(() => {
-        setFloatingXp((current) => (current && current.id === reactionId ? null : current));
-      }, 1550);
+  const handleBudgetCheckClick = useCallback(() => {
+    if (isBudgetCheckDoneToday || !onCompleteBudgetCheck) return;
+    const result = onCompleteBudgetCheck();
+    if (result) {
+      triggerMascotReaction(result, 'wealth');
+    }
+  }, [isBudgetCheckDoneToday, onCompleteBudgetCheck, triggerMascotReaction]);
 
-      if (onActionFeedback) {
-        onActionFeedback(result, { showXpToast: false });
-      }
-    },
-    [logAction, onActionFeedback, onQuickWater, onQuickWorkout, onQuickFocus]
-  );
+  const handleWaterClick = useCallback(() => {
+    if (!onQuickWater) return;
+    const outcome = onQuickWater(250);
+    if (outcome?.result && outcome.xpAwarded) {
+      triggerMascotReaction(outcome.result, 'health');
+      return;
+    }
+
+    // Daily goal reached: still logged water, show gentle reaction without floating +XP
+    clearTimeout(poseTimerRef.current);
+    clearTimeout(xpTimerRef.current);
+    setFloatingXp(null);
+    setActiveReaction({
+      pose: 'health',
+      message: `Su kaydını ekledim. Günlük ${waterGoalMl.toLocaleString('tr-TR')} ml hedefine zaten ulaştın!`,
+    });
+    setReactionKey((prev) => prev + 1);
+    poseTimerRef.current = setTimeout(() => {
+      setActiveReaction(null);
+    }, 2500);
+  }, [onQuickWater, triggerMascotReaction, waterGoalMl]);
+
+  const handleFocusClick = useCallback(() => {
+    if (onLaunchFocus) {
+      onLaunchFocus();
+    } else {
+      onNavigate('knowledge');
+    }
+  }, [onLaunchFocus, onNavigate]);
 
   const getMascotMessage = () => {
     if (activeReactionSafe?.message) return activeReactionSafe.message;
@@ -359,7 +338,7 @@ const HubView = ({
         </div>
       </div>
 
-      {/* Quick Actions */}
+      {/* Quick Actions — 3 balanced buttons aligned left-to-right with Finans, Sağlık, Bilgi */}
       <div className="nb-card p-4 sm:p-5 space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
           <div className="flex items-center gap-2">
@@ -369,34 +348,94 @@ const HubView = ({
             </h2>
           </div>
           <span className="text-xs font-medium text-ink/65">
-            Tek dokunuşla Mirko’yu harekete geçir ve XP kazan.
+            Her alandan günlük aksiyonunu al ve ritmini koru.
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-          {QUICK_ACTIONS.map((action) => {
-            const Icon = action.icon;
-            return (
-              <button
-                key={action.id}
-                type="button"
-                onClick={() => handleQuickAction(action)}
-                className="nb-btn px-2.5 py-2.5 bg-card hover:bg-cream/60 hover:-translate-y-0.5 flex items-center justify-between gap-1.5 text-ink transition-all min-w-0"
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {/* 1. Finans — Bütçe Kontrolü (once per day, +25 XP) */}
+          <button
+            type="button"
+            disabled={isBudgetCheckDoneToday}
+            onClick={handleBudgetCheckClick}
+            className={`px-3 py-2.5 rounded-xl border-2 flex items-center justify-between gap-2 text-ink min-w-0 transition-all ${
+              isBudgetCheckDoneToday
+                ? 'bg-lime/30 border-ink/45 cursor-default'
+                : 'nb-btn bg-card hover:bg-cream/60 hover:-translate-y-0.5'
+            }`}
+          >
+            <span className="inline-flex items-center gap-2.5 text-sm font-bold min-w-0">
+              <span
+                className={`w-8 h-8 rounded-lg border-2 flex items-center justify-center shrink-0 ${
+                  isBudgetCheckDoneToday
+                    ? 'bg-lime/65 border-ink/50'
+                    : 'bg-lime border-ink'
+                }`}
               >
-                <span className="inline-flex items-center gap-2 text-[13px] font-bold min-w-0">
-                  <span
-                    className={`w-7 h-7 rounded-lg border-2 border-ink flex items-center justify-center shrink-0 ${action.bgClass}`}
-                  >
-                    <Icon className="w-3.5 h-3.5 text-ink" />
-                  </span>
-                  <span className="whitespace-nowrap">{action.label}</span>
-                </span>
-                <span className="px-1.5 py-0.5 rounded-md bg-cream/75 border border-ink/25 text-[10px] font-bold tracking-[0.04em] uppercase tabular-nums text-ink/70 shrink-0 whitespace-nowrap">
-                  +{action.xp} XP
-                </span>
-              </button>
-            );
-          })}
+                {isBudgetCheckDoneToday ? (
+                  <Check className="w-4 h-4 text-ink" />
+                ) : (
+                  <Wallet className="w-4 h-4 text-ink" />
+                )}
+              </span>
+              <span className="whitespace-nowrap">Bütçe Kontrolü</span>
+            </span>
+
+            {isBudgetCheckDoneToday ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-lime/55 border border-ink/35 text-[10px] font-bold tracking-[0.04em] uppercase text-ink/80 shrink-0 whitespace-nowrap">
+                <span>Bugün</span>
+                <Check className="w-3 h-3 shrink-0" />
+              </span>
+            ) : (
+              <span className="px-2 py-0.5 rounded-md bg-cream/75 border border-ink/25 text-[10px] font-bold tracking-[0.04em] uppercase tabular-nums text-ink/75 shrink-0 whitespace-nowrap">
+                +25 XP
+              </span>
+            )}
+          </button>
+
+          {/* 2. Sağlık — +250 ml Su (+20 XP while under 2000 ml daily goal) */}
+          <button
+            type="button"
+            onClick={handleWaterClick}
+            className="nb-btn px-3 py-2.5 bg-card hover:bg-cream/60 hover:-translate-y-0.5 flex items-center justify-between gap-2 text-ink transition-all min-w-0"
+          >
+            <span className="inline-flex items-center gap-2.5 text-sm font-bold min-w-0">
+              <span className="w-8 h-8 rounded-lg border-2 border-ink bg-coral flex items-center justify-center shrink-0">
+                <Droplets className="w-4 h-4 text-ink" />
+              </span>
+              <span className="whitespace-nowrap">+250 ml Su</span>
+            </span>
+
+            {isWaterGoalReached ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-coral/35 border border-ink/35 text-[10px] font-bold tracking-[0.04em] uppercase text-ink/80 shrink-0 whitespace-nowrap">
+                <span>Hedef</span>
+                <Check className="w-3 h-3 shrink-0" />
+              </span>
+            ) : (
+              <span className="px-2 py-0.5 rounded-md bg-cream/75 border border-ink/25 text-[10px] font-bold tracking-[0.04em] uppercase tabular-nums text-ink/75 shrink-0 whitespace-nowrap">
+                +20 XP
+              </span>
+            )}
+          </button>
+
+          {/* 3. Bilgi — Odak Başlat (launches/resumes Pomodoro timer, no instant XP) */}
+          <button
+            type="button"
+            onClick={handleFocusClick}
+            className="nb-btn px-3 py-2.5 bg-card hover:bg-cream/60 hover:-translate-y-0.5 flex items-center justify-between gap-2 text-ink transition-all min-w-0"
+          >
+            <span className="inline-flex items-center gap-2.5 text-sm font-bold min-w-0">
+              <span className="w-8 h-8 rounded-lg border-2 border-ink bg-sun flex items-center justify-center shrink-0">
+                <Timer className="w-4 h-4 text-ink" />
+              </span>
+              <span className="whitespace-nowrap">Odak Başlat</span>
+            </span>
+
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sun/45 border border-ink/30 text-[10px] font-bold tracking-[0.04em] uppercase tabular-nums text-ink shrink-0 whitespace-nowrap">
+              <span>{isFocusRunning ? 'Sürüyor' : `${focusMinutes} dk`}</span>
+              <ArrowRight className="w-3 h-3 shrink-0" />
+            </span>
+          </button>
         </div>
       </div>
 

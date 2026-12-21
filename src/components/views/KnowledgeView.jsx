@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   ResponsiveContainer,
   BarChart,
@@ -58,82 +58,33 @@ const KnowledgeChartTooltip = ({ active, payload, label }) => {
 
 const KnowledgeView = ({
   knowledgeData,
-  onCompleteFocusSession,
+  focusTimer,
   onAddLearningLog,
   onDeleteLearningLog,
+  onDeleteFocusSession,
 }) => {
   const { statProgress } = useRpg();
   const knowledgeStat = statProgress.knowledge;
   const reducedMotion = useReducedMotion();
 
-  const [presetId, setPresetId] = useState(FOCUS_PRESETS[0].id);
-  const [topic, setTopic] = useState('');
-  const [secondsLeft, setSecondsLeft] = useState(FOCUS_PRESETS[0].minutes * 60);
-  const [isRunning, setIsRunning] = useState(false);
+  const {
+    presetId,
+    activePreset,
+    topic,
+    secondsLeft,
+    isRunning,
+    onSelectPreset: handleSelectPreset,
+    onChangeTopic: setTopic,
+    onToggleRunning: handleToggleRunning,
+    onReset: handleResetTimer,
+    onManualComplete: handleManualComplete,
+  } = focusTimer;
 
   const [logTag, setLogTag] = useState('reading');
   const [logTitle, setLogTitle] = useState('');
   const [logAmount, setLogAmount] = useState('25');
   const [logUnit, setLogUnit] = useState('sayfa');
   const [logError, setLogError] = useState('');
-
-  const activePreset = useMemo(
-    () => FOCUS_PRESETS.find((p) => p.id === presetId) || FOCUS_PRESETS[0],
-    [presetId]
-  );
-
-  const topicRef = useRef(topic);
-  const presetRef = useRef(activePreset);
-  const onCompleteRef = useRef(onCompleteFocusSession);
-
-  useEffect(() => {
-    topicRef.current = topic;
-    presetRef.current = activePreset;
-    onCompleteRef.current = onCompleteFocusSession;
-  }, [topic, activePreset, onCompleteFocusSession]);
-
-  // Countdown tick — completes session right inside the interval callback (no sync setState in effect)
-  useEffect(() => {
-    if (!isRunning) return undefined;
-
-    const intervalId = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(intervalId);
-          setIsRunning(false);
-          const preset = presetRef.current;
-          onCompleteRef.current({
-            preset,
-            topic: topicRef.current.trim(),
-          });
-          return preset.minutes * 60;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(intervalId);
-  }, [isRunning]);
-
-  const handleSelectPreset = (preset) => {
-    setIsRunning(false);
-    setPresetId(preset.id);
-    setSecondsLeft(preset.minutes * 60);
-  };
-
-  const handleResetTimer = () => {
-    setIsRunning(false);
-    setSecondsLeft(activePreset.minutes * 60);
-  };
-
-  const handleManualComplete = useCallback(() => {
-    setIsRunning(false);
-    onCompleteFocusSession({
-      preset: activePreset,
-      topic: topic.trim(),
-    });
-    setSecondsLeft(activePreset.minutes * 60);
-  }, [activePreset, topic, onCompleteFocusSession]);
 
   const totalPresetSeconds = activePreset.minutes * 60;
   const timerPercent = Math.min(
@@ -305,7 +256,7 @@ const KnowledgeView = ({
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => setIsRunning((prev) => !prev)}
+              onClick={handleToggleRunning}
               className={`nb-btn py-2.5 px-3 inline-flex items-center justify-center gap-1.5 text-sm text-ink ${
                 isRunning ? 'bg-coral' : 'bg-lime hover:bg-lime/85'
               }`}
@@ -365,9 +316,21 @@ const KnowledgeView = ({
                         {formatActivityTime(session.timestamp)}
                       </div>
                     </div>
-                    <span className="font-display font-bold text-ink shrink-0">
-                      {session.durationMin} dk
-                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="font-display font-bold text-ink">
+                        {session.durationMin} dk
+                      </span>
+                      {onDeleteFocusSession && (
+                        <button
+                          type="button"
+                          onClick={() => onDeleteFocusSession(session.id)}
+                          className="p-1 rounded-lg hover:bg-coral/40 text-ink/60 hover:text-ink shrink-0"
+                          aria-label={`${session.topic || session.label} oturumunu sil`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
