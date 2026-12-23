@@ -16,6 +16,7 @@ import {
   Salad,
   Trash2,
   CheckCircle2,
+  AlertTriangle,
   Sparkles,
   Clock,
   BarChart3,
@@ -43,6 +44,7 @@ import {
   EXERCISE_SUGGESTION_KEYS,
   NUTRITION_MEAL_KEYS,
   clampWaterGoal,
+  getMaxDailyWaterMl,
   getLastSevenDays,
 } from '../../data/healthData';
 import { useReducedMotion } from '../../utils/motion';
@@ -115,7 +117,9 @@ const HealthView = ({
   const totalGlasses = Math.ceil(waterGoalMl / WATER_GOAL_STEP_ML);
   const waterGlassesFilled = Math.min(totalGlasses, Math.floor(todayWaterMl / WATER_GOAL_STEP_ML));
   const waterPercent = Math.min(100, Math.round((todayWaterMl / waterGoalMl) * 100));
+  const maxWaterMl = getMaxDailyWaterMl(waterGoalMl);
   const waterGoalReached = todayWaterMl >= waterGoalMl;
+  const waterLimitReached = todayWaterMl >= maxWaterMl;
 
   const allSleepLogs = useMemo(() => {
     return [...(healthData?.sleepLogs || [])].sort(
@@ -297,9 +301,21 @@ const HealthView = ({
                 </div>
               </div>
 
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-lime border border-ink text-[11px] font-bold text-ink shrink-0 tabular-nums">
-                <Sparkles className="w-3 h-3 shrink-0" />
-                {waterGoalReached ? t('health.water.goalReachedBadge') : '+20 XP'}
+              <span
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-ink text-[11px] font-bold text-ink shrink-0 tabular-nums ${
+                  waterLimitReached ? 'bg-coral' : 'bg-lime'
+                }`}
+              >
+                {waterLimitReached ? (
+                  <AlertTriangle className="w-3 h-3 shrink-0" />
+                ) : (
+                  <Sparkles className="w-3 h-3 shrink-0" />
+                )}
+                {waterLimitReached
+                  ? t('health.water.limitReachedBadge')
+                  : waterGoalReached
+                  ? t('health.water.goalReachedBadge')
+                  : '+20 XP'}
               </span>
             </div>
 
@@ -356,11 +372,29 @@ const HealthView = ({
                 </div>
               </div>
 
-              {waterGoalReached && (
-                <div className="inline-flex items-center gap-1 text-xs font-bold text-ink pt-0.5">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>{t('health.water.goalReachedMessage')}</span>
+              {waterLimitReached ? (
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-coral/40 border border-ink text-xs font-bold text-ink w-full">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>
+                    {t('health.water.limitReachedWarning', {
+                      max: maxWaterMl.toLocaleString(locale),
+                    })}
+                  </span>
                 </div>
+              ) : (
+                waterGoalReached && (
+                  <div className="flex flex-wrap items-center justify-between gap-1 text-xs font-bold text-ink pt-0.5">
+                    <span className="inline-flex items-center gap-1">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>{t('health.water.goalReachedMessage')}</span>
+                    </span>
+                    <span className="text-[11px] font-semibold text-ink/65 tabular-nums">
+                      {t('health.water.maxLimitHint', {
+                        max: maxWaterMl.toLocaleString(locale),
+                      })}
+                    </span>
+                  </div>
+                )
               )}
             </div>
 
@@ -407,7 +441,9 @@ const HealthView = ({
                 <button
                   type="button"
                   onClick={() => onLogWater(250)}
-                  className="nb-btn py-2.5 px-3 bg-coral hover:opacity-90 inline-flex items-center justify-center gap-1.5 text-sm text-ink"
+                  className={`nb-btn py-2.5 px-3 inline-flex items-center justify-center gap-1.5 text-sm text-ink ${
+                    waterLimitReached ? 'bg-coral/45 hover:bg-coral/55' : 'bg-coral hover:opacity-90'
+                  }`}
                 >
                   <Droplets className="w-4 h-4 shrink-0" />
                   <span>+250 ml</span>
@@ -415,7 +451,9 @@ const HealthView = ({
                 <button
                   type="button"
                   onClick={() => onLogWater(500)}
-                  className="nb-btn py-2.5 px-3 bg-sun hover:bg-sun/85 inline-flex items-center justify-center gap-1.5 text-sm text-ink"
+                  className={`nb-btn py-2.5 px-3 inline-flex items-center justify-center gap-1.5 text-sm text-ink ${
+                    waterLimitReached ? 'bg-sun/45 hover:bg-sun/55' : 'bg-sun hover:bg-sun/85'
+                  }`}
                 >
                   <Droplets className="w-4 h-4 shrink-0" />
                   <span>+500 ml</span>

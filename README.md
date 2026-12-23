@@ -7,7 +7,7 @@
 
 Mirko is a gamified personal growth and life-tracking journal for university students. Instead of juggling separate apps for money, habits, and studying, students grow a single meerkat companion through three core stats — **Finans (Wealth)**, **Sağlık (Health)**, and **Bilgi (Knowledge)** — that feed into an overall level, a daily streak, and a 16-badge collection across four categories. Underneath the playful surface, it is a genuinely useful browser-based tool with real budgeting, habit tracking, and focus utilities, all saved locally with no sign-up or backend required.
 
-It is designed for university students who want to manage their money, physical health, and learning habits in one approachable place and stay motivated through visible daily progress. It opens directly with a realistic Turkish student demo dataset (Level 4, 880 XP, 6-day streak — one small action away from Level 5 and a badge unlock) so anyone can experience the core loop immediately.
+It is designed for university students who want to manage their money, physical health, and learning habits in one approachable place and stay motivated through visible daily progress. First-time visitors are greeted by a one-time welcome modal with a waving Mirko, where they can either explore a realistic student demo dataset (Level 4, 880 XP, 6-day streak — one small action away from Level 5 and a badge unlock) or start fresh at Level 1. The entire interface also supports instant **Turkish / English (`TR / EN`)** switching — including all budget categories, badges, and preloaded demo records.
 
 ## Signature interaction
 
@@ -17,12 +17,14 @@ It is designed for university students who want to manage their money, physical 
 - **Sağlık (Health):** grows when the user logs water toward their customizable daily goal (`+20 XP`), sleep (`+25 XP`), exercise, or nutrition (`+30 XP`).
 - **Bilgi (Knowledge):** grows when the user completes a focus (Pomodoro) session (`+35 XP`) or logs reading, studying, language practice, skills, or research (`+25 XP`).
 
-Every action swaps Mirko to the matching pose (`mirko-wealth`, `mirko-health`, `mirko-knowledge`) with a GSAP bounce, floating `+XP` feedback, and animated stat bars, then returns to `mirko-idle`. Level ups and badge unlocks switch Mirko to `mirko-levelup`, trigger `canvas-confetti`, and show a toast notification. When activity or streak is zero, Mirko shows a gentle `mirko-tired` state with a Turkish nudge. Three balanced quick actions on **Bugün** (`Bütçe Kontrolü`, `+250 ml Su`, `Odak Başlat` — one per stat) let a visitor see Mirko react within the first 10 seconds while keeping XP fair.
+Every action swaps Mirko to the matching pose (`mirko-wealth`, `mirko-health`, `mirko-knowledge`) with a GSAP bounce, floating `+XP` feedback, and animated stat bars, then returns to `mirko-idle`. Level ups and badge unlocks switch Mirko to `mirko-levelup`, trigger `canvas-confetti`, and show a toast notification. When activity or streak is zero, Mirko shows a gentle `mirko-tired` state with a localized nudge. Three balanced quick actions on **Bugün** (`Bütçe Kontrolü`, `+250 ml Su`, `Odak Başlat` — one per stat) let a visitor see Mirko react within the first 10 seconds while keeping XP fair.
+
+**Interactive Companion, Welcome Modal & Easter Eggs.** Clicking or tapping Mirko on **Bugün** plays a gentle GSAP hop and cycles through live, context-aware dialogue based on the user's current level, water goal, streak, stat balance, and next badge (with zero free XP so progression stays fair). Three lightweight Easter eggs reward curiosity: clicking Mirko seven times quickly triggers a tickle reaction with confetti and a three-note chime, typing `mirko` anywhere outside a text input reveals a creator signature toast, and visiting between `00:00` and `05:00` unlocks a late-night wellness reminder. A one-time welcome modal featuring `mirko-wave.webp` introduces the app on first visit (and can be reopened anytime from the `?` button in the navbar), and a `TR / EN` toggle translates the entire app live without resetting user data.
 
 Mirko is a motivating visual anchor, not a replacement for real tracking. All GSAP transitions, progress bars, confetti bursts, and chart animations respect `prefers-reduced-motion: reduce` and fall back to static state updates.
 
 All five screens use hash-based routing (`#hub`, `#wealth`, `#health`, `#knowledge`, `#profile`):
-- **Bugün:** dynamic Turkish date heading, Mirko stage with speech bubble, overall level & XP card, streak & badge cards, 3 balanced quick actions, 3 stat bars, and a `Son Aktiviteler` feed synced on delete via `sourceId`.
+- **Bugün (Today):** dynamic localized date heading, clickable Mirko stage with live speech bubble, overall level & XP card, streak & badge cards, 3 balanced quick actions, 3 stat bars, and a `Son Aktiviteler` feed synced on delete via `sourceId`.
 - **Finans:** budgeting dashboard, accounts, transfers, credit card statements, spending analytics, and savings goals (`Birikim Hedefleri`).
 - **Sağlık:** customizable daily water goal (`1.000`–`5.000 ml`), preset and manual decimal sleep log (`0.5` hour steps), category-specific activity log (`Egzersiz` with quick chips & duration vs. `Beslenme` with meal selector), and a 7-day bar chart.
 - **Bilgi:** persistent Pomodoro timer (keeps running across tab switches) with presets (`25 dk Odak`, `15 dk Hızlı`, `5 dk Mola`), custom duration (`5–120 dk`), Web Audio completion chime with mute toggle, automatic XP & logging at `00:00`, 5-category learning log, and a 7-day learning chart.
@@ -43,7 +45,7 @@ All five screens use hash-based routing (`#hub`, `#wealth`, `#health`, `#knowled
 
 **Fonts:** `Space Grotesk` (weights 500, 600, 700, with `tabular-nums`) for headings, stats, and numeric counters, and `Inter` (weights 400, 500, 600, 700) for body copy, journal entries, and UI labels. Both are loaded from Google Fonts with the `latin-ext` subset so Turkish characters (`ç, ğ, ı, İ, ö, ş, ü`) render cleanly.
 
-**Images:** Seven original illustrations of the same meerkat character, generated with **Gemini** and exported as trimmed transparent WebP files in `public/assets/`: `logo.webp`, `mirko-idle.webp`, `mirko-wealth.webp`, `mirko-health.webp`, `mirko-knowledge.webp`, `mirko-levelup.webp`, and `mirko-tired.webp`. I generated `mirko-idle` first and used it as the character reference for the other six so the character stays consistent across poses.
+**Images:** Eight original illustrations of the same meerkat character, generated with **Gemini** and exported as trimmed transparent WebP files in `public/assets/`: `logo.webp`, `mirko-idle.webp`, `mirko-wave.webp`, `mirko-wealth.webp`, `mirko-health.webp`, `mirko-knowledge.webp`, `mirko-levelup.webp`, and `mirko-tired.webp`. I generated `mirko-idle` first and used it as the character reference for the other seven so the character stays consistent across poses.
 
 Style used for the images: bold neo-brutalist flat 2D vector illustration, thick uniform near-black outlines (`#202020`), clean flat colors with minimal cel shading, and a solid flat warm cream background (`#F8F4E8`), with no text.
 
@@ -57,19 +59,19 @@ A cute, friendly, gender-neutral cartoon meerkat mascot standing upright on two 
 
 **Framework and build tools**
 
-- **React (`^19.2.0`) & React DOM:** component-based UI, hooks, and application state (including the RPG context).
+- **React (`^19.2.0`) & React DOM:** component-based UI, hooks, and application state (including the RPG and `TR / EN` Language contexts).
 - **Vite (`^7.2.4`):** development server and static production build, configured with `base: '/mirko/'` for GitHub Pages.
 - **Tailwind CSS (`^3.4.17`):** neo-brutalist design tokens (colors, borders, hard shadows, responsive grid).
 
 **Libraries and browser APIs**
 
 - **GSAP (`^3.15.1`):** Mirko's pose transitions, bounce/jump reactions, floating `+XP` feedback, progress bar animations, and toast entrances.
-- **canvas-confetti (`^1.9.4`):** celebration bursts on level up and badge unlock (disabled under `prefers-reduced-motion: reduce`).
+- **canvas-confetti (`^1.9.4`):** celebration bursts on level up, badge unlock, and Easter eggs (disabled under `prefers-reduced-motion: reduce`).
 - **Recharts (`^3.5.1`):** financial area, donut, and analytics charts, weekly health and learning bar charts, and the 3-stat life-balance radar chart.
 - **Lucide React (`^0.554.0`):** consistent line icons across navigation, forms, quick actions, and all 16 badges.
-- **Web Audio API (built-in browser API):** synthesizes a gentle two-tone chime (`E5 → A5`) when a Pomodoro session finishes, with no external audio files or libraries.
+- **Web Audio API (built-in browser API):** synthesizes a gentle two-tone chime (`E5 → A5`) when a Pomodoro session finishes and a cheerful three-note chime (`C5 → E5 → G5`) for Easter eggs, with no external audio files or libraries.
 
-All data is stored locally in the browser with `localStorage` under `mirko_*` keys (`mirko_transactions`, `mirko_accounts`, `mirko_categories`, `mirko_savings_goals`, `mirko_health_data`, `mirko_knowledge_data`, `mirko_rpg_stats`, `mirko_rpg_streak`, `mirko_rpg_activities`, `mirko_rpg_badges`, etc.). There is no backend, database, or login. The site deploys automatically to GitHub Pages via GitHub Actions (`.github/workflows/deploy.yml`).
+All data is stored locally in the browser with `localStorage` under `mirko_*` keys (`mirko_lang`, `mirko_welcome_seen`, `mirko_transactions`, `mirko_accounts`, `mirko_categories`, `mirko_savings_goals`, `mirko_health_data`, `mirko_knowledge_data`, `mirko_rpg_stats`, `mirko_rpg_streak`, `mirko_rpg_activities`, `mirko_rpg_badges`, etc.). There is no backend, database, or login. The site deploys automatically to GitHub Pages via GitHub Actions (`.github/workflows/deploy.yml`).
 
 ## How I worked with AI
 
@@ -151,5 +153,5 @@ Audit every delete action across the codebase so none are missed, then run `npm 
 | Space Grotesk | Google Fonts | SIL Open Font License 1.1 |
 | Inter | Google Fonts | SIL Open Font License 1.1 |
 | Meerkat illustrations and logo | Generated by me with Gemini | Original work |
-| Pomodoro completion chime | Synthesized in code with the browser Web Audio API | Original code (no external files) |
+| Pomodoro & Easter egg chimes | Synthesized in code with the browser Web Audio API | Original code (no external files) |
 | 3D models | None used | — |

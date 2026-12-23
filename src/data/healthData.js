@@ -5,6 +5,7 @@ export const WATER_DAILY_GOAL_ML = 2000;
 export const WATER_GOAL_MIN_ML = 1000;
 export const WATER_GOAL_MAX_ML = 5000;
 export const WATER_GOAL_STEP_ML = 250;
+export const WATER_MAX_MULTIPLIER = 2;
 
 export const TURKISH_DAY_SHORT = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 
@@ -40,6 +41,13 @@ export const clampWaterGoal = (value) => {
   const rounded = Math.round(numeric / WATER_GOAL_STEP_ML) * WATER_GOAL_STEP_ML;
   return Math.min(WATER_GOAL_MAX_ML, Math.max(WATER_GOAL_MIN_ML, rounded));
 };
+
+/**
+ * Return the hard daily water intake ceiling (2x the user's daily goal).
+ * @param {number} goalMl
+ * @returns {number}
+ */
+export const getMaxDailyWaterMl = (goalMl) => clampWaterGoal(goalMl) * WATER_MAX_MULTIPLIER;
 
 const daysAgoIso = (daysAgo, hour = 12, minute = 0) => {
   const date = new Date();

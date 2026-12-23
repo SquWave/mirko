@@ -40,6 +40,7 @@ import {
   createEmptyHealthData,
   HEALTH_TAG_MAP,
   clampWaterGoal,
+  getMaxDailyWaterMl,
 } from './data/healthData';
 import { RpgProvider, useRpg } from './rpg/RpgContext';
 import { toLocalDateKey } from './rpg/rpgDemoData';
@@ -461,31 +462,40 @@ const AppShell = ({ initialCategories }) => {
   const handleLogWater = useCallback(
     (amountMl, { showXpToast = true } = {}) => {
       const ml = Math.max(1, Math.round(Number(amountMl) || 0));
+      const maxWaterMl = getMaxDailyWaterMl(waterGoalMl);
+      const remainingToMax = Math.max(0, maxWaterMl - todayWaterMl);
+
+      if (remainingToMax <= 0) {
+        showSystemToast({ kind: 'water_limit_reached', max: maxWaterMl }, 4000);
+        return { result: null, xpAwarded: false, limitReached: true };
+      }
+
+      const appliedMl = Math.min(ml, remainingToMax);
       const canAwardXp = todayWaterMl < waterGoalMl;
-      const waterEntry = appendWaterEntry(ml);
+      const waterEntry = appendWaterEntry(appliedMl);
 
       if (!canAwardXp) {
         if (showXpToast) {
-          showSystemToast({ kind: 'water_goal_done', ml });
+          showSystemToast({ kind: 'water_goal_done', ml: appliedMl });
         }
-        return { result: null, xpAwarded: false };
+        return { result: null, xpAwarded: false, limitReached: false };
       }
 
       const result = logAction({
         category: 'health',
         title: 'Su Kaydı',
-        description: `${ml} ml su içildi`,
+        description: `${appliedMl} ml su içildi`,
         xp: 20,
         source: 'health_water',
         sourceId: waterEntry.id,
         demoKey: 'quick_water_log',
-        demoParams: { amount: ml },
+        demoParams: { amount: appliedMl },
       });
 
       if (showXpToast) {
         handleActionFeedback(result, { showXpToast: true });
       }
-      return { result, xpAwarded: true };
+      return { result, xpAwarded: true, limitReached: false };
     },
     [todayWaterMl, waterGoalMl, appendWaterEntry, logAction, handleActionFeedback, showSystemToast]
   );

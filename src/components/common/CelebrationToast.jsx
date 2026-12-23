@@ -1,6 +1,16 @@
 import React, { useEffect, useRef } from 'react';
 import gsap from 'gsap';
-import { Trophy, Sparkles, Wallet, HeartPulse, BookOpen, Database, RotateCcw, X } from 'lucide-react';
+import {
+  Trophy,
+  Sparkles,
+  Wallet,
+  HeartPulse,
+  BookOpen,
+  Database,
+  RotateCcw,
+  AlertTriangle,
+  X,
+} from 'lucide-react';
 import { prefersReducedMotion } from '../../utils/motion';
 import { formatLevelDative } from '../../rpg/rpgConfig';
 import { useLanguage } from '../../i18n/LanguageContext';
@@ -52,6 +62,18 @@ const resolveToastContent = (toast, lang, locale, t) => {
         badges: [],
         isLevelUp: false,
         variant: 'card',
+        category: 'health',
+      };
+    case 'water_limit_reached':
+      return {
+        title: t('toasts.waterLimitTitle'),
+        subtitle: t('toasts.waterLimitSubtitle', {
+          max: Number(toast.max || 0).toLocaleString(locale),
+        }),
+        badges: [],
+        isLevelUp: false,
+        variant: 'coral',
+        icon: AlertTriangle,
         category: 'health',
       };
     case 'break_done':
@@ -183,7 +205,13 @@ const CelebrationToast = ({ toast, onClose }) => {
       <div
         ref={toastRef}
         className={`nb-card p-3.5 sm:p-4 pointer-events-auto flex items-start gap-3 ${
-          content.isLevelUp ? 'bg-sun' : content.variant === 'card' ? 'bg-card' : 'bg-lime'
+          content.isLevelUp
+            ? 'bg-sun'
+            : content.variant === 'coral'
+            ? 'bg-coral'
+            : content.variant === 'card'
+            ? 'bg-card'
+            : 'bg-lime'
         }`}
       >
         <div className="w-10 h-10 rounded-xl bg-card border-2 border-ink shadow-brutal-sm flex items-center justify-center shrink-0 overflow-hidden p-0.5">

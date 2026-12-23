@@ -8,6 +8,7 @@ import {
   Wallet,
   Zap,
   Check,
+  AlertTriangle,
   ArrowRight,
   Clock,
   ChevronDown,
@@ -195,7 +196,7 @@ const HubView = ({
     setFloatingXp(null);
     setActiveReaction({
       pose: 'health',
-      reaction: { kind: 'water_goal_done' },
+      reaction: { kind: outcome?.limitReached ? 'water_limit_reached' : 'water_goal_done' },
     });
     setReactionKey((prev) => prev + 1);
     poseTimerRef.current = setTimeout(() => {
@@ -338,6 +339,11 @@ const HubView = ({
       }
       if (r.kind === 'water_goal_done') {
         return t('mirko.messages.healthGoalDone', { goal: waterGoalMl.toLocaleString(locale) });
+      }
+      if (r.kind === 'water_limit_reached') {
+        return t('mirko.messages.healthLimitReached', {
+          max: (waterGoalMl * 2).toLocaleString(locale),
+        });
       }
       if (r.kind === 'tickle') {
         return t('mirko.chatter.tickle');
@@ -610,7 +616,12 @@ const HubView = ({
               <span className="whitespace-nowrap">{t('hub.quickActions.addWater')}</span>
             </span>
 
-            {isWaterGoalReached ? (
+            {todayWaterMl >= waterGoalMl * 2 ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-coral/55 border border-ink/50 text-[10px] font-bold tracking-[0.04em] uppercase text-ink shrink-0 whitespace-nowrap">
+                <span>{t('hub.quickActions.limitReached')}</span>
+                <AlertTriangle className="w-3 h-3 shrink-0" />
+              </span>
+            ) : isWaterGoalReached ? (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-coral/35 border border-ink/35 text-[10px] font-bold tracking-[0.04em] uppercase text-ink/80 shrink-0 whitespace-nowrap">
                 <span>{t('hub.quickActions.goalReached')}</span>
                 <Check className="w-3 h-3 shrink-0" />
